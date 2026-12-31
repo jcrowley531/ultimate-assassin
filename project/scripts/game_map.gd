@@ -184,8 +184,8 @@ func ray(a: Vector3, b: Vector3, open_gates: int) -> float:
 	return 2.0 if hit.is_empty() else a.distance_to(hit.position) / maxf(a.distance_to(b), 0.0001)
 
 
-func sees(a: Vector2, b: Vector2, open_gates: int) -> bool:
-	return ray(Vector3(a.x, 1.55, a.y), Vector3(b.x, 1.3, b.y), open_gates) > 1.0
+func sees(a: Vector2, b: Vector2, open_gates: int, height := 1.3) -> bool:
+	return ray(Vector3(a.x, 1.55, a.y), Vector3(b.x, height, b.y), open_gates) > 1.0
 
 
 func _near_node(p: Vector2) -> int:

@@ -13,8 +13,14 @@ const ROUND_TIME := 200.0
 const COUNTDOWN := 7.0      # seconds to choose a blaster before each round
 const COUNT := 10
 const MAX_PITCH := 1.3
-# input layout: move x, move z, yaw, pitch, shots pressed, gate presses, blaster choice, climb presses
-enum {MX, MZ, YAW, PITCH, FIRE, USE, GUN, CLIMB, INPUTS}
+const SPRINT_SPEED := 1.5   # times normal speed
+const SPRINT_TIME := 3.0    # seconds of sprint in a full burst
+const SPRINT_REST := 10.0   # seconds for an empty burst to come back
+const CROUCH_SPEED := 0.5
+const CROUCH_DROP := 0.5    # how far eyes, blaster and the top of the head come down, in metres
+# input layout: move x, move z, yaw, pitch, shots pressed, gate presses, blaster choice, climb presses,
+# keys held (1 = sprint, 2 = crouch)
+enum {MX, MZ, YAW, PITCH, FIRE, USE, GUN, CLIMB, HELD, INPUTS}
 
 class Body:
 	var i := 0
@@ -29,6 +35,11 @@ class Body:
 	var deaths := 0
 	var ammo := 1
 	var lift := 0.0
+	var sprinting := false
+	var energy := 1.0          # how much sprint is left
+	var tired := false         # used it all up: wait for a full burst
+	var crouching := false
+	var duck := 0.0            # 0 standing, 1 fully crouched
 	var climbing := false
 	var ct := 0.0
 	var c0 := Vector2.ZERO
@@ -95,6 +106,11 @@ func spawn() -> void:
 		b.climbing = false
 		b.lift = 0.0
 		b.ammo = 1
+		b.sprinting = false
+		b.energy = 1.0
+		b.tired = false
+		b.crouching = false
+		b.duck = 0.0
 		b.path = PackedVector2Array()
 		b.seen_at = 0.0
 		b.think = 0.0
@@ -126,9 +142,11 @@ func step(dt: float, humans: Dictionary) -> void:
 	clock += dt
 	spawn_t += dt
 	for b in bodies:
+		b.sprinting = false
 		var inp: Variant = humans.get(b.i)
 		if inp == null:
 			b.seen.fill(-1)
+			b.crouching = false
 			if b.climbing:
 				_climbing(b, dt)
 			elif not b.out and clock >= COUNTDOWN:
@@ -145,21 +163,32 @@ func step(dt: float, humans: Dictionary) -> void:
 			b.seen[k] = n
 		if b.out:
 			b.climbing = false
+			b.crouching = false
 			b.lift = 0.0
 			continue
 		b.yaw = inp[YAW]
 		b.pitch = clampf(inp[PITCH], -MAX_PITCH, MAX_PITCH)
+		b.crouching = int(inp[HELD]) & 2 != 0 and not b.climbing
 		if b.climbing: # climbing takes both hands, so no shooting until you land
 			_climbing(b, dt)
 			continue
 		if clock >= COUNTDOWN:
-			b.pos = move(b.pos, b.gun, inp[MX], inp[MZ], b.yaw, dt)
+			b.sprinting = can_sprint(b, inp)
+			b.pos = move(b.pos, b.gun, inp[MX], inp[MZ], b.yaw, dt * pace(b.sprinting, b.crouching))
 		if pressed[0]:
 			_shoot(b)
 		if pressed[1]:
 			_use_gate(b)
 		if pressed[2]:
 			_climb(b)
+	for b in bodies:
+		if b.sprinting:
+			b.energy = maxf(0.0, b.energy - dt / SPRINT_TIME)
+			b.tired = b.tired or b.energy == 0.0
+		else:
+			b.energy = minf(1.0, b.energy + dt / SPRINT_REST)
+			b.tired = b.tired and b.energy < 1.0
+		b.duck = move_toward(b.duck, 1.0 if b.crouching else 0.0, dt / 0.16)
 	for i in 3:
 		_fly(dt / 3.0)
 	for b in bodies:
@@ -181,6 +210,15 @@ func step(dt: float, humans: Dictionary) -> void:
 			score[w] += 1
 		note = "Round drawn" if w < 0 else "%s takes round %d" % [TEAMS[w], round_no]
 		pause = 4.0
+
+
+## Sprinting only works running forward, standing up, with some of the burst left.
+func can_sprint(b: Body, inp: PackedFloat32Array) -> bool:
+	return int(inp[HELD]) & 1 != 0 and int(inp[HELD]) & 2 == 0 and inp[MZ] > 0.1 and not b.tired and b.energy > 0.0
+
+
+func pace(sprinting: bool, crouching: bool) -> float:
+	return CROUCH_SPEED if crouching else (SPRINT_SPEED if sprinting else 1.0)
 
 
 func move(p: Vector2, gun: int, mx: float, mz: float, yaw: float, dt: float) -> Vector2:
@@ -237,7 +275,7 @@ func _shoot(b: Body) -> void:
 		return
 	b.ammo = 0
 	var d := Dart.new()
-	d.p = Vector3(b.pos.x, EYE - 0.06, b.pos.y)
+	d.p = Vector3(b.pos.x, EYE - 0.06 - b.duck * CROUCH_DROP, b.pos.y)
 	d.v = Vector3(-sin(b.yaw) * cos(b.pitch), sin(b.pitch), -cos(b.yaw) * cos(b.pitch)) * GUNS[b.gun].speed
 	d.reach = GUNS[b.gun].range
 	d.by = b.i
@@ -274,7 +312,7 @@ func _fly(dt: float) -> void:
 				continue
 			var u := clampf((b.pos - a2).dot(step2) / maxf(step2.length_squared(), 0.000001), 0.0, 1.0)
 			var y := lerpf(a.y, d.p.y, u)
-			if u < t and y > b.lift * 2.6 and y < 1.85 + b.lift and (a2 + step2 * u).distance_to(b.pos) < 0.36:
+			if u < t and y > b.lift * 2.6 and y < 1.85 + b.lift - b.duck * CROUCH_DROP and (a2 + step2 * u).distance_to(b.pos) < 0.36:
 				t = u
 				hit = b
 		if hit:
@@ -300,7 +338,7 @@ func _bot(b: Body, dt: float) -> void:
 		if o.out or o.team == b.team:
 			continue
 		var q := o.pos.distance_to(b.pos)
-		if q < d and map.sees(b.pos, o.pos, gates):
+		if q < d and map.sees(b.pos, o.pos, gates, 1.3 - o.duck * CROUCH_DROP):
 			d = q
 			foe = o
 	if foe and b.ammo:
@@ -311,7 +349,7 @@ func _bot(b: Body, dt: float) -> void:
 		var yaw := atan2(-to.x, -to.y)
 		var turn := angle_difference(b.yaw, yaw)
 		b.yaw += clampf(turn, -5.0 * dt, 5.0 * dt)
-		b.pitch = atan2(1.2 - EYE, d) + b.err.y
+		b.pitch = atan2(1.2 - foe.duck * CROUCH_DROP - EYE, d) + b.err.y
 		if clock > b.seen_at and absf(turn) < 0.08:
 			b.yaw = yaw + b.err.x
 			_shoot(b)
@@ -350,7 +388,8 @@ func _bot(b: Body, dt: float) -> void:
 	var dir := (n - b.pos) / l
 	b.yaw = lerp_angle(b.yaw, atan2(-dir.x, -dir.y), minf(1.0, dt * 14.0))
 	b.pitch = 0.0
-	var s := minf(l, gun.move * 0.8 * dt)
+	b.sprinting = not b.ammo and not b.tired # hurrying to a dart
+	var s := minf(l, gun.move * 0.8 * dt * pace(b.sprinting, false))
 	var was := b.pos
 	b.pos = map.walk(b.pos, dir * s, gates)
 	if b.pos.distance_to(was) < s * 0.3:
@@ -373,7 +412,8 @@ func pack() -> PackedByteArray:
 	s.put_u8(1 if pause > 0.0 else 0)
 	s.put_u8(gates)
 	for b in bodies:
-		s.put_u8((1 if b.out else 0) | (2 if b.ammo else 0) | (4 if b.climbing else 0) | (b.gun << 3))
+		s.put_u8((1 if b.out else 0) | (2 if b.ammo else 0) | (4 if b.climbing else 0) | (b.gun << 3) | (32 if b.sprinting else 0) | (64 if b.crouching else 0) | (128 if b.tired else 0))
+		s.put_u8(roundi(b.energy * 255.0))
 		for v in [b.pos.x, b.pos.y, wrapf(b.yaw, -PI, PI), b.pitch, b.lift]:
 			s.put_16(int(roundf(v * 900.0))) # about a millimetre
 		s.put_u8(mini(b.kills, 255))
@@ -395,7 +435,7 @@ func pack() -> PackedByteArray:
 func unpack(bytes: PackedByteArray) -> void:
 	var s := StreamPeerBuffer.new()
 	s.data_array = bytes
-	if bytes.size() < 10 + COUNT * 13:
+	if bytes.size() < 10 + COUNT * 14:
 		return
 	var r := s.get_u8()
 	score = [s.get_u8(), s.get_u8()]
@@ -407,7 +447,11 @@ func unpack(bytes: PackedByteArray) -> void:
 		b.out = f & 1
 		b.ammo = 1 if f & 2 else 0
 		b.climbing = f & 4
-		b.gun = clampi(f >> 3, 0, 2)
+		b.gun = clampi((f >> 3) & 3, 0, 2)
+		b.sprinting = f & 32
+		b.crouching = f & 64
+		b.tired = f & 128
+		b.energy = s.get_u8() / 255.0
 		b.net_pos = Vector2(s.get_16(), s.get_16()) / 900.0
 		b.net_yaw = s.get_16() / 900.0
 		b.pitch = s.get_16() / 900.0
@@ -439,5 +483,6 @@ func follow(dt: float) -> void:
 	for b in bodies:
 		b.pos = b.net_pos if b.pos.distance_to(b.net_pos) > 3.0 else b.pos.lerp(b.net_pos, k)
 		b.yaw = lerp_angle(b.yaw, b.net_yaw, k)
+		b.duck = move_toward(b.duck, 1.0 if b.crouching else 0.0, dt / 0.16)
 	for d in darts:
 		d.p += d.v * dt

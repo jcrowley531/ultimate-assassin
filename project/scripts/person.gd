@@ -74,15 +74,19 @@ func show_body(b: Sim.Body, dt: float) -> void:
 	if far < 1.0:
 		var was := floori(stride / PI)
 		stride += far * 3.6 * back
-		if floori(stride / PI) != was and visible and b.lift == 0.0:
+		if floori(stride / PI) != was and visible and b.lift == 0.0 and b.duck < 0.5: # crouching is silent
+			steps.volume_db = 1.0 if b.sprinting else -4.0
 			steps.pitch_scale = randf_range(0.85, 1.15)
 			steps.play()
 	var tuck := minf(1.0, b.lift / 0.3)
 	for k in 2:
 		var a := stride + k * PI
-		legs[k].rotation.x = lerpf(sin(a) * 0.62 * swing, 1.45, tuck)
-		knees[k].rotation.x = lerpf(-maxf(0.0, cos(a)) * 1.05 * swing - 0.04, -2.5, tuck)
+		var reach := 0.85 if b.sprinting else 0.62
+		legs[k].position.y = 0.86 - 0.45 * b.duck
+		legs[k].rotation.x = lerpf(lerpf(sin(a) * reach * swing, 1.05 + sin(a) * 0.25 * swing, b.duck), 1.45, tuck)
+		knees[k].rotation.x = lerpf(lerpf(-maxf(0.0, cos(a)) * 1.05 * swing - 0.04, -2.05 + sin(a) * 0.2 * swing, b.duck), -2.5, tuck)
 	var up := absf(sin(stride)) * 0.035 * swing + sin(Time.get_ticks_msec() / 700.0 + look) * 0.004
-	body.position.y = up - 0.012 * swing
-	arms.position.y = 1.38 + up
-	body.rotation = Vector3(-0.07 * swing, sin(stride) * 0.07 * swing, 0)
+	body.position.y = up - 0.012 * swing - 0.45 * b.duck
+	arms.position.y = 1.38 + up - 0.45 * b.duck
+	tag.position.y = 2.12 - 0.45 * b.duck
+	body.rotation = Vector3((-0.16 if b.sprinting else -0.07) * swing, sin(stride) * 0.07 * swing, 0)

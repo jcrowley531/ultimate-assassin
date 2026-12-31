@@ -25,6 +25,8 @@ var _kick := 0.0
 var _bob := 0.0
 var _bob_amount := 0.0
 var _sway := Vector2.ZERO
+var _duck := 0.0               # my own crouch and sprint, felt at once
+var _rush := 0.0
 var _last := []                # last camera position, yaw and pitch
 var _dart_pool: Array[Node3D] = []
 var _drop_pool: Array[Node3D] = []
@@ -185,7 +187,13 @@ func set_choosing(on: bool) -> void:
 
 func _input_now() -> PackedFloat32Array:
 	var v := Vector2.ZERO if paused else Input.get_vector("left", "right", "back", "forward")
-	return PackedFloat32Array([v.x, v.y, aim.x, aim.y, shots % 4096, uses % 4096, Net.me.gun, climbs % 4096])
+	return PackedFloat32Array([v.x, v.y, aim.x, aim.y, shots % 4096, uses % 4096, Net.me.gun, climbs % 4096, _held_keys()])
+
+
+func _held_keys() -> int:
+	if paused:
+		return 0
+	return (1 if Input.is_physical_key_pressed(KEY_SHIFT) else 0) | (2 if Input.is_physical_key_pressed(KEY_CTRL) else 0)
 
 
 # ---- every frame ----
@@ -222,7 +230,7 @@ func _run(dt: float) -> void:
 		if id == 1:
 			humans[i] = _input_now()
 		elif id != 0:
-			humans[i] = Net.inputs.get(id, PackedFloat32Array([0, 0, sim.bodies[i].yaw, 0, 0, 0, Net.players[id].gun if Net.players.has(id) else 1, 0]))
+			humans[i] = Net.inputs.get(id, PackedFloat32Array([0, 0, sim.bodies[i].yaw, 0, 0, 0, Net.players[id].gun if Net.players.has(id) else 1, 0, 0]))
 	sim.step(dt, humans)
 	if sim.round_no != was and Net.seat_waiting(): # latecomers join in between rounds
 		for i in Sim.COUNT:
@@ -259,7 +267,7 @@ func _follow(dt: float) -> void:
 		my_pos = b.pos
 	elif sim.clock >= Sim.COUNTDOWN and sim.pause == 0.0:
 		var inp := _input_now()
-		my_pos = sim.move(my_pos, b.gun, inp[Sim.MX], inp[Sim.MZ], aim.x, dt)
+		my_pos = sim.move(my_pos, b.gun, inp[Sim.MX], inp[Sim.MZ], aim.x, dt * sim.pace(sim.can_sprint(b, inp), int(inp[Sim.HELD]) & 2 != 0))
 		var gap := b.net_pos - my_pos
 		if gap.length() > 2.5:
 			my_pos = b.net_pos
@@ -296,7 +304,7 @@ func _draw_world(dt: float) -> void:
 		p.last_out = b.out
 		if p.last_ammo and not b.ammo and not b.out:
 			var fwd := Vector3(-sin(b.yaw), 0, -cos(b.yaw))
-			var muzzle: Vector3 = Vector3(b.pos.x, 1.4, b.pos.y) + fwd * (0.6 + Sim.GUNS[b.gun].length * 0.5)
+			var muzzle: Vector3 = Vector3(b.pos.x, 1.4 - b.duck * Sim.CROUCH_DROP, b.pos.y) + fwd * (0.6 + Sim.GUNS[b.gun].length * 0.5)
 			_puff(muzzle, fwd)
 			if b == view:
 				_kick = 1.0
@@ -343,12 +351,17 @@ func _draw_camera(dt: float) -> void:
 			_held.queue_free()
 		_held = Art.view_model(b.gun, b.team)
 		camera.add_child(_held)
+	if mine:
+		_duck = move_toward(_duck, 1.0 if _held_keys() & 2 and not b.climbing else 0.0, dt / 0.16)
+	else:
+		_duck = b.duck
+	_rush = move_toward(_rush, 1.0 if b.sprinting else 0.0, dt / 0.2)
 	if not _last.is_empty():
 		var d: float = at.distance_to(_last[0])
 		if d < 1.0:
 			var was := floori(_bob / PI)
 			_bob += d * 3.4
-			if floori(_bob / PI) != was and mine and b.lift == 0.0:
+			if floori(_bob / PI) != was and mine and b.lift == 0.0 and _duck < 0.5:
 				_step_sound.pitch_scale = randf_range(0.85, 1.15)
 				_step_sound.play()
 		_bob_amount += ((1.0 if d > 0.2 * dt else 0.0) - _bob_amount) * minf(1.0, dt * 8.0)
@@ -359,13 +372,13 @@ func _draw_camera(dt: float) -> void:
 	_kick *= pow(0.0008, dt)
 	_held.position = Vector3(0.2 + sin(_bob) * 0.012 * _bob_amount + _sway.x * 0.4,
 		-0.2 - absf(cos(_bob)) * 0.012 * _bob_amount - _sway.y * 0.4 + sin(Time.get_ticks_msec() / 900.0) * 0.002,
-		-0.36 + _kick * 0.09)
-	_held.rotation = Vector3(_kick * 0.16 - _sway.y, _sway.x + 0.03, _sway.x * 0.6)
+		-0.36 + _kick * 0.09) + Vector3(-0.02, -0.035, 0.03) * _rush
+	_held.rotation = Vector3(_kick * 0.16 - _sway.y - 0.12 * _rush, _sway.x + 0.03 + 0.3 * _rush, _sway.x * 0.6)
 	_held.get_node("tip").visible = b.ammo == 1
 	zoom = zoom and mine and b.gun == 0
 	_held.visible = not zoom
-	camera.fov = 28.0 if zoom else Settings.data.fov
-	camera.position = Vector3(at.x, Sim.EYE + absf(sin(_bob)) * 0.022 * _bob_amount + b.lift * 0.6, at.y)
+	camera.fov = 28.0 if zoom else Settings.data.fov + 7.0 * _rush
+	camera.position = Vector3(at.x, Sim.EYE + absf(sin(_bob)) * 0.022 * _bob_amount + b.lift * 0.6 - smoothstep(0.0, 1.0, _duck) * Sim.CROUCH_DROP, at.y)
 	camera.rotation = Vector3(pitch - b.lift * 0.25, yaw, b.lift * 0.22)
 
 
@@ -381,6 +394,8 @@ func _update_hud() -> void:
 	hud.time_left = maxf(0.0, Sim.ROUND_TIME - maxf(0.0, sim.clock - Sim.COUNTDOWN))
 	hud.blaster = Sim.GUNS[b.gun].name
 	hud.loaded = b.ammo == 1
+	hud.energy = b.energy
+	hud.tired = b.tired
 	hud.playing = b == mine and not choosing
 	var left := ceili(Sim.COUNTDOWN - sim.clock)
 	hud.headline = ""

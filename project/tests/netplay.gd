@@ -45,6 +45,11 @@ func go():
 			await secs(1.5); say('cards up %s'%v.choosing); v._pick(0); await secs(.5); say('gun after picking sniper %d'%v.me().gun); v._pick(2); await secs(5.1); say('cards up %s'%v.choosing); hold("forward", true); var worst = 0.0
 			for i in 90: await process_frame; worst = maxf(worst, v.my_pos.distance_to(v.me().net_pos))
 			hold("forward", false); say("largest gap between my view and the host while running %.2f m" % worst)
+			var ev = func(code, on): var e = InputEventKey.new(); e.physical_keycode = code; e.pressed = on; Input.parse_input_event(e)
+			ev.call(KEY_SHIFT, true); hold("forward", true); worst = 0.0; await secs(.2); var a0 = v.my_pos; var sp = false
+			for i in 40: await process_frame; worst = maxf(worst, v.my_pos.distance_to(v.me().net_pos)); sp = sp or v.me().sprinting
+			say("SPRINTNET sprinting %s gap %.2f energy %.2f" % [sp, worst, v.me().energy]); ev.call(KEY_SHIFT, false); hold("forward", false)
+			ev.call(KEY_CTRL, true); await secs(.5); say("CROUCHNET host says %s duck %.1f eye %.2f" % [v.me().crouching, v.me().duck, v.camera.position.y]); ev.call(KEY_CTRL, false)
 			await secs(.3); tap("fire"); await secs(.6); say("I see my ammo %d" % v.me().ammo)
 			await secs(6.4); v._pick(1) if v.choosing else null; await secs(.4); say("round %d cards %s gun %d quitting" % [v.sim.round_no, v.choosing, v.me().gun]); N.leave("")
 		else:
