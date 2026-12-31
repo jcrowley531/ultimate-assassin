@@ -25,5 +25,5 @@ func go():
 			if b.climbing and not was.get(b.i, false): climbs += 1
 			was[b.i] = b.climbing
 			if not b.out and not b.climbing and main.map.stuck(b.pos.x, b.pos.y, s.gates): inside += 1
-	print(N.map_style, " ", N.map_number, " result ", res, " rounds ", round_len, " tags ", tags, " climbs ", climbs, " gate moves ", gates, " frames inside a wall ", inside, " avg ms ", total / frames, " worst ms ", worst, " packet ", bytes)
+	print(N.map_style, " ", N.map_number, " result ", res, " rounds ", round_len, " tags ", tags, " climbs ", climbs, " gate moves ", gates, " frames inside a wall ", inside, " avg ms ", total / frames, " worst ms ", worst, " packet ", bytes, " kills ", s.bodies.map(func(b): return b.kills), " deaths ", s.bodies.map(func(b): return b.deaths))
 	quit()

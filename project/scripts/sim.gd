@@ -25,6 +25,8 @@ class Body:
 	var yaw := 0.0
 	var pitch := 0.0
 	var out := false
+	var kills := 0             # for the whole match
+	var deaths := 0
 	var ammo := 1
 	var lift := 0.0
 	var climbing := false
@@ -277,6 +279,8 @@ func _fly(dt: float) -> void:
 				hit = b
 		if hit:
 			hit.out = true
+			hit.deaths += 1
+			bodies[d.by].kills += 1
 			if hit.ammo:
 				_drop(hit.pos)
 			bodies[d.by].ammo = 1 # a tag gives you your dart back
@@ -372,6 +376,8 @@ func pack() -> PackedByteArray:
 		s.put_u8((1 if b.out else 0) | (2 if b.ammo else 0) | (4 if b.climbing else 0) | (b.gun << 3))
 		for v in [b.pos.x, b.pos.y, wrapf(b.yaw, -PI, PI), b.pitch, b.lift]:
 			s.put_16(int(roundf(v * 900.0))) # about a millimetre
+		s.put_u8(mini(b.kills, 255))
+		s.put_u8(mini(b.deaths, 255))
 	s.put_u8(mini(darts.size(), 10))
 	for d in darts.slice(0, 10):
 		for v in [d.p.x, d.p.y, d.p.z]:
@@ -389,7 +395,7 @@ func pack() -> PackedByteArray:
 func unpack(bytes: PackedByteArray) -> void:
 	var s := StreamPeerBuffer.new()
 	s.data_array = bytes
-	if bytes.size() < 10 + COUNT * 11:
+	if bytes.size() < 10 + COUNT * 13:
 		return
 	var r := s.get_u8()
 	score = [s.get_u8(), s.get_u8()]
@@ -406,6 +412,8 @@ func unpack(bytes: PackedByteArray) -> void:
 		b.net_yaw = s.get_16() / 900.0
 		b.pitch = s.get_16() / 900.0
 		b.lift = clampf(s.get_16() / 900.0, 0.0, 0.4)
+		b.kills = s.get_u8()
+		b.deaths = s.get_u8()
 	darts.clear()
 	for i in mini(s.get_u8(), 10):
 		var d := Dart.new()

@@ -16,6 +16,7 @@ var playing := true
 var headline := ""
 var subline := ""
 var tip := ""
+var board := []                # both teams' scoreboard lines while Tab is held
 var notes := []                # [text, time it appeared]
 
 
@@ -89,6 +90,9 @@ func _draw() -> void:
 		_panel(Rect2(dart + Vector2(38, -8), Vector2(18, 16)), Color("#ff6a12"), 8)
 	else:
 		_text(font, dart + Vector2(0, 8), "No dart", 22, Color("#ffd21f"))
+	if not board.is_empty():
+		_draw_board()
+		return
 	if tip != "":
 		var w := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		_panel(Rect2(mid.x - w / 2 - 16, size.y - 118, w + 32, 38), Color(0.05, 0.08, 0.14, 0.72))
@@ -100,3 +104,32 @@ func _draw() -> void:
 	notes = notes.filter(func(n): return now - n[1] < 6000)
 	for i in notes.size():
 		_text(font, Vector2(size.x - 28, 40 + i * 28), notes[i][0], 20, Color(1, 1, 1, clampf((6000 - now + notes[i][1]) / 800.0, 0, 1)), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _draw_board() -> void:
+	var wide := 470.0
+	var tall := 392.0
+	var top := maxf(84.0, size.y / 2 - tall / 2)
+	for t in 2:
+		var x := size.x / 2 + (-wide - 10 if t == 0 else 10.0)
+		_panel(Rect2(x, top, wide, tall), Color(0.05, 0.1, 0.19, 0.94))
+		_panel(Rect2(x, top, wide, 62), Art.TEAM_COLOR[t].darkened(0.25))
+		draw_string(title_font, Vector2(x + 24, top + 42), Sim.TEAMS[t], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
+		var cols := [x + wide - 142, x + wide - 50]
+		for c in 2:
+			_plain(font, Vector2(cols[c], top + 92), ["Kills", "Deaths"][c], 19, Color("#a9b8d3"))
+		for i in board[t].size():
+			var r: Array = board[t][i]
+			var y: float = top + 104 + i * 55
+			if r[4]:
+				_panel(Rect2(x + 10, y, wide - 20, 48), Color(1, 1, 1, 0.16), 8)
+			var ink := Color("#ffd21f") if r[4] else Color.WHITE
+			if r[3]: # out for this round
+				ink.a = 0.5
+			draw_string(font, Vector2(x + 24, y + 33), r[0] + (" (you)" if r[4] else ""), HORIZONTAL_ALIGNMENT_LEFT, wide - 220, 25, ink)
+			for c in 2:
+				_plain(title_font, Vector2(cols[c], y + 34), str(r[1 + c]), 27, ink)
+
+
+func _plain(f: Font, at: Vector2, s: String, px: int, c: Color) -> void: # centred, without an outline
+	draw_string(f, at - Vector2(f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)

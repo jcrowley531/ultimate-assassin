@@ -30,9 +30,9 @@ func go():
 		await secs(3.5); say("late joiner seated yet? %s" % [N.names])
 		s.pause = 0.01; await secs(1.0); say("after new round: %s round %d" % [N.names, s.round_no])
 		await secs(3.0); say("after Bobby quits: players %d names %s" % [N.players.size(), N.names])
-		s.score = [2, 2]
+		s.bodies[2].kills = 3; s.bodies[7].deaths = 4; s.score = [2, 2]
 		for b in s.bodies: if b.team == 1: b.out = true
-		await secs(6.0); say("running %s, players still connected %d" % [N.running, N.players.size()]); 
+		await secs(6.0); say("BOARD %s" % [s.bodies.map(func(b): return [b.kills, b.deaths])]); say("running %s, players still connected %d" % [N.running, N.players.size()]); 
 		main.menu.open("lobby"); N.start_match(); await secs(1.0); say("REMATCH %s %d" % [N.map_style, N.map_number]); say("rematch running %s" % N.running); await secs(1.0); N.leave(""); 
 	else:
 		if role == "late": await secs(13.0)
@@ -50,5 +50,6 @@ func go():
 		else:
 			await secs(1.0); say("FINGER %s %d %s" % [N.map_style, N.map_number, str(main.map.solids).md5_text()]); say("watching: slot %d view '%s'" % [N.my_slot(), main.match_view.hud.tip])
 			await secs(3.0); say("now slot %d" % N.my_slot())
-			await secs(14.0)
+			await secs(5.0); var vv = main.match_view; if vv: say("BOARD %s" % [vv.sim.bodies.map(func(b): return [b.kills, b.deaths])])
+			await secs(9.0)
 	await secs(.3); quit()

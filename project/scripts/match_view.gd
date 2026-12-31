@@ -230,6 +230,8 @@ func _run(dt: float) -> void:
 			if id != 0 and Net.players.has(id) and Net.names[i] != sim.names[i]:
 				sim.bodies[i].gun = Net.players[id].gun
 				sim.bodies[i].pick = sim.bodies[i].gun
+				sim.bodies[i].kills = 0 # they start fresh, not with the computer player's score
+				sim.bodies[i].deaths = 0
 		Net._send_roster()
 	_send_t += dt
 	if _send_t > 0.033 or sim.winner >= 0:
@@ -408,7 +410,17 @@ func _update_hud() -> void:
 			hud.tip = "Space  Climb over the hedge" if Net.map_style == "garden" else "Space  Climb through the window"
 		elif not mine.ammo:
 			hud.tip = "Find a dart. They sit in yellow rings."
+	var board_up := not paused and Input.is_physical_key_pressed(KEY_TAB)
+	picker.visible = choosing and not board_up
+	hud.board = [0, 1].map(_team_rows) if board_up else []
 	hud.queue_redraw()
+
+
+## One team's lines on the scoreboard: [name, kills, deaths, is out, is me], best first.
+func _team_rows(team: int) -> Array:
+	var list := sim.bodies.filter(func(b): return b.team == team)
+	list.sort_custom(func(a, b): return a.i < b.i if a.kills == b.kills and a.deaths == b.deaths else (a.deaths < b.deaths if a.kills == b.kills else a.kills > b.kills))
+	return list.map(func(b): return [sim.who(b.i), b.kills, b.deaths, b.out, b == me()])
 
 
 # ---- effects ----

@@ -6,7 +6,7 @@ signal resume_pressed
 signal leave_match_pressed
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Random maps! Pick a style, or let the game surprise you."
+const NEWS := "Hold Tab to see everyone's kills and deaths."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")
@@ -417,7 +417,7 @@ func _controls() -> void:
 	g.add_theme_constant_override("h_separation", 24)
 	g.add_theme_constant_override("v_separation", 2)
 	_box.add_child(g)
-	for c in [["Move", "W A S D"], ["Aim and fire", "Mouse and left click, or F"], ["Climb through a window", "Space"], ["Open or close a gate", "E"], ["Sniper scope", "Right click or Q"], ["Choose a blaster", "1, 2, 3 or click, before each round"], ["Menu", "Esc"]]:
+	for c in [["Move", "W A S D"], ["Aim and fire", "Mouse and left click, or F"], ["Climb through a window", "Space"], ["Open or close a gate", "E"], ["Sniper scope", "Right click or Q"], ["Choose a blaster", "1, 2, 3 or click, before each round"], ["Scoreboard", "Hold Tab"], ["Menu", "Esc"]]:
 		for i in 2:
 			var l := _label(c[i], "Quiet" if i == 0 else "", g)
 			l.autowrap_mode = TextServer.AUTOWRAP_OFF

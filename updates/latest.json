@@ -1,7 +1,7 @@
 {
- "build": 3,
+ "build": 4,
  "base": 1,
- "file": "3.pck",
- "sha256": "4954bf466c85c7500abb6b3d1c57541bd01295d6595ae8663d915d89a52ebf3a",
- "note": "Random maps! Pick a style, or let the game surprise you."
+ "file": "4.pck",
+ "sha256": "2deb51b208e629f6b0b91fea07652fcaaef0704e202fe4c0204762d591ae9bed",
+ "note": "Hold Tab to see everyone's kills and deaths."
 }

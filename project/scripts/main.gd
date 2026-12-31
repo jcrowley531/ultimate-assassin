@@ -104,7 +104,7 @@ func _ended(winner: int, score: Array) -> void:
 	var mine: Sim.Body = match_view.me() if match_view else null
 	var text := "%s wins the match, %d to %d" % [Sim.TEAMS[winner], maxi(score[0], score[1]), mini(score[0], score[1])]
 	if mine:
-		text = ("You win! " if mine.team == winner else "You lost. ") + text + "."
+		text = ("You win! " if mine.team == winner else "You lost. ") + text + ".\nYour kills: %d. Your deaths: %d." % [mine.kills, mine.deaths]
 	_clear_match()
 	menu.open("result", text)
 	if not mine or mine.team == winner:
