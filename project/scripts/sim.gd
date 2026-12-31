@@ -114,7 +114,7 @@ func step(dt: float, humans: Dictionary) -> void:
 	if winner >= 0:
 		return
 	if pause > 0.0:
-		pause -= dt
+		pause = maxf(0.0, pause - dt)
 		if pause <= 0.0:
 			if score[0] >= WIN or score[1] >= WIN:
 				winner = 0 if score[0] > score[1] else 1

@@ -6,7 +6,7 @@ signal resume_pressed
 signal leave_match_pressed
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Hold Tab to see everyone's kills and deaths."
+const NEWS := "Fixed: you now choose your blaster before every round, not just the first."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")

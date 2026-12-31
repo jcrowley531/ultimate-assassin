@@ -1,7 +1,7 @@
 {
- "build": 4,
+ "build": 5,
  "base": 1,
- "file": "4.pck",
- "sha256": "2deb51b208e629f6b0b91fea07652fcaaef0704e202fe4c0204762d591ae9bed",
- "note": "Hold Tab to see everyone's kills and deaths."
+ "file": "5.pck",
+ "sha256": "1df85f2efde4144c61f9100d355ea8c930a4f1565f46babf45d1698be81fe6ca",
+ "note": "Fixed: you now choose your blaster before every round, not just the first."
 }
