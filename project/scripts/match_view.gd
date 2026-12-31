@@ -317,7 +317,7 @@ func _draw_world(dt: float) -> void:
 		if on:
 			_drop_pool[i].position = Vector3(sim.drops[i].x, 0.22 + sin(now / 300.0 + i) * 0.05, sim.drops[i].y)
 			_drop_pool[i].rotation.y = now / 600.0
-	for g in 4:
+	for g in map.gates.size():
 		var hinge: Node3D = world.get_node("Gates/Gate%d/Hinge" % g)
 		var open: bool = sim.gates & (1 << g)
 		hinge.rotation.y = lerpf(hinge.rotation.y, map.gates[g].swing * 1.6 if open else 0.0, minf(1.0, dt * 10.0))
@@ -405,7 +405,7 @@ func _update_hud() -> void:
 		if sim.gate_near(my_pos) >= 0:
 			hud.tip = "E  Open or close the gate"
 		elif not map.window_by(my_pos).is_empty():
-			hud.tip = "Space  Climb through the window"
+			hud.tip = "Space  Climb over the hedge" if Net.map_style == "garden" else "Space  Climb through the window"
 		elif not mine.ammo:
 			hud.tip = "Find a dart. They sit in yellow rings."
 	hud.queue_redraw()

@@ -20,6 +20,9 @@ var players := {}              # peer id -> {name, gun, side}; side is -1 for an
 var slots := []                # peer id playing each body, 0 for a computer player
 var names := []
 var running := false
+var map_choice := "house"      # what the host picked; see MapGen.CHOICES
+var map_style := "house"       # the map being played, and the number it is made from
+var map_number := 0
 var inputs := {}               # peer id -> latest input (host only)
 var me := {name = "Player", gun = 1, side = -1}
 var latest := PackedByteArray() # newest match state from the host
@@ -127,6 +130,13 @@ func _reset() -> void:
 
 # ---- lobby ----
 
+## Host only: the next map to play.
+func choose_map(choice: String) -> void:
+	map_choice = choice
+	if is_host():
+		_share_lobby()
+
+
 static func clean_name(v: Variant) -> String:
 	var s := str(v).strip_edges().replace("\n", " ").left(16)
 	return s if s != "" else "Player"
@@ -159,7 +169,7 @@ func _hello(who: String, gun: int, side: int, version: int) -> void:
 	players[id] = {name = clean_name(who), gun = clampi(gun, 0, 2), side = clampi(side, -1, 1)}
 	_share_lobby()
 	if running and is_new: # watches until the next round starts, then takes over a computer player
-		_begin.rpc_id(id, slots, names)
+		_begin.rpc_id(id, slots, names, map_style, map_number)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -169,13 +179,14 @@ func _refused(reason: String) -> void:
 
 func _share_lobby() -> void:
 	if mode != "solo":
-		_lobby.rpc(players)
+		_lobby.rpc(players, map_choice)
 	lobby_changed.emit()
 
 
 @rpc("authority", "call_remote", "reliable")
-func _lobby(list: Dictionary) -> void:
+func _lobby(list: Dictionary, choice: String) -> void:
 	players = list
+	map_choice = choice
 	if status == "Connecting…":
 		status = ""
 	lobby_changed.emit()
@@ -206,9 +217,12 @@ func start_match() -> void:
 		names.append("")
 	inputs = {}
 	seat_waiting()
+	if map_choice != "again":
+		map_number = randi() % 100000
+		map_style = MapGen.resolve(map_choice, map_number)
 	running = true
 	if mode != "solo":
-		_begin.rpc(slots, names)
+		_begin.rpc(slots, names, map_style, map_number)
 	match_started.emit()
 
 
@@ -243,7 +257,9 @@ func _send_roster() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _begin(s: Array, n: Array) -> void:
+func _begin(s: Array, n: Array, style: String, number: int) -> void:
+	map_style = style if style in MapGen.STYLES else "house"
+	map_number = number
 	slots = s
 	names = n
 	latest = PackedByteArray()

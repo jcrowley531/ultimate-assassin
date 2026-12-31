@@ -19,10 +19,10 @@ var _grid := {}
 
 
 func _init(world: Node3D) -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/map.json"))
+	var data: Dictionary = world.get_meta("data") if world.has_meta("data") else JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/map.json"))
 	for shape in world.get_node("Solids").get_children():
 		_add(shape)
-	for i in 4:
+	for i in data.gates.size():
 		var body: Node3D = world.get_node("Gates/Gate%d" % i)
 		gate_box.append(solids.size())
 		_add(body.get_node("Shape"))
@@ -31,6 +31,9 @@ func _init(world: Node3D) -> void:
 	for s in data.spots:
 		spots.append(Vector2(s[0], s[1]))
 	space = world.get_world_3d().direct_space_state
+	if data.has("grid"):
+		_make_routes(data.nodes)
+		return
 	for i in data.nodes.size():
 		var p := Vector2(data.nodes[i][0], data.nodes[i][1])
 		nodes.append(p)
@@ -39,6 +42,47 @@ func _init(world: Node3D) -> void:
 		for j in data.links[i]:
 			if int(j) > i and (clear_path(nodes[i], nodes[int(j)]) or _is_hop(nodes[i], nodes[int(j)])):
 				nav.connect_points(i, int(j))
+
+
+## Works out where computer players can walk on a generated map.
+func _make_routes(doors: Array) -> void:
+	var cells := {}
+	for d in doors:
+		_node(Vector2(d[0], d[1]), cells)
+	var x := -23.1
+	while x <= 23.2:
+		var z := -31.0
+		while z <= 31.1:
+			if not stuck(x, z, -1):
+				_node(Vector2(x, z), cells)
+			z += 1.24
+		x += 1.32
+	for w in windows: # a pair of points for climbing through
+		var mid: float = (w[2] + w[3]) / 2
+		var ends := []
+		for k in [-0.5, 0.5]:
+			var o := window_by(Vector2(mid, w[1] + k) if w[0] == "x" else Vector2(w[1] + k, mid))
+			if not o.is_empty():
+				ends.append(o.to)
+		if ends.size() == 2:
+			nav.connect_points(_node(ends[0], cells), _node(ends[1], cells))
+	for i in nodes.size():
+		var c := Vector2i((nodes[i] / 2.0).floor())
+		for a in [-1, 0, 1]:
+			for b in [-1, 0, 1]:
+				for j: int in cells.get(c + Vector2i(a, b), []):
+					if j > i and nodes[i].distance_to(nodes[j]) < 1.95 and clear_path(nodes[i], nodes[j]):
+						nav.connect_points(i, j)
+	var start := _near_node(Vector2(0, 29.5))
+	spots.assign(spots.filter(func(s): return not stuck(s.x, s.y, -1) and not nav.get_id_path(start, _near_node(s)).is_empty()))
+
+
+func _node(p: Vector2, cells: Dictionary) -> int:
+	var id := nodes.size()
+	nodes.append(p)
+	nav.add_point(id, p)
+	cells.get_or_add(Vector2i((p / 2.0).floor()), []).append(id)
+	return id
 
 
 func _add(shape: CollisionShape3D) -> void:
@@ -131,7 +175,7 @@ func window_by(p: Vector2) -> Dictionary:
 ## Fraction (0..1) of the way from a to b where something solid is met, or 2 when the line is clear.
 func ray(a: Vector3, b: Vector3, open_gates: int) -> float:
 	var mask := 1
-	for g in 4:
+	for g in gates.size():
 		if not (open_gates & (1 << g)):
 			mask |= 2 << g
 	var q := PhysicsRayQueryParameters3D.create(a, b, mask)

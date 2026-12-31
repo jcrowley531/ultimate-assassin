@@ -192,7 +192,7 @@ func move(p: Vector2, gun: int, mx: float, mz: float, yaw: float, dt: float) -> 
 
 func gate_near(p: Vector2, reach := 2.2) -> int:
 	var best := -1
-	for g in 4:
+	for g in map.gates.size():
 		var d := p.distance_to(Vector2(map.gates[g].x, map.gates[g].z))
 		if d < reach:
 			reach = d

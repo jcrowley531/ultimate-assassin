@@ -5,7 +5,9 @@ func go():
 	var main = load("res://scenes/main.tscn").instantiate(); root.add_child(main)
 	for i in 6: await process_frame
 	var N = root.get_node("Net")
+	N.map_choice = OS.get_environment("MAP") if OS.has_environment("MAP") else "house"
 	N.play_solo()
+	while not main.match_view: await process_frame
 	N.slots[N.slots.find(1)] = 0   # nobody at the keyboard
 	var v = main.match_view; var s = v.sim
 	print("solids ", main.map.solids.size(), " links ok, nodes ", main.map.nodes.size())
@@ -23,5 +25,5 @@ func go():
 			if b.climbing and not was.get(b.i, false): climbs += 1
 			was[b.i] = b.climbing
 			if not b.out and not b.climbing and main.map.stuck(b.pos.x, b.pos.y, s.gates): inside += 1
-	print("result ", res, " rounds ", round_len, " tags ", tags, " climbs ", climbs, " gate moves ", gates, " frames inside a wall ", inside, " avg ms ", total / frames, " worst ms ", worst, " packet ", bytes)
+	print(N.map_style, " ", N.map_number, " result ", res, " rounds ", round_len, " tags ", tags, " climbs ", climbs, " gate moves ", gates, " frames inside a wall ", inside, " avg ms ", total / frames, " worst ms ", worst, " packet ", bytes)
 	quit()

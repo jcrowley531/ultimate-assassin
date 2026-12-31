@@ -2,6 +2,8 @@ extends Node
 ## Switches between the menus and the match, and applies the graphics settings.
 
 @onready var world: Node3D = $World
+var _map_key := "house"      # which map is loaded
+var _loading := 0
 var menu := Menu.new()
 var hud := Hud.new()
 var picker: Picker
@@ -22,6 +24,8 @@ func _ready() -> void:
 	add_child(backdrop)
 	backdrop.fov = 60
 	Net.me.gun = clampi(Settings.data.gun, 0, 2)
+	if MapGen.CHOICES.any(func(c): return c[0] == Settings.data.map):
+		Net.map_choice = Settings.data.map
 	Net.me.side = clampi(Settings.data.side, -1, 1)
 	if Settings.data.name != "":
 		Net.me.name = Net.clean_name(Settings.data.name)
@@ -51,11 +55,36 @@ func _process(dt: float) -> void:
 
 func _begin() -> void:
 	_clear_match()
+	_loading += 1
+	var mine := _loading
+	var key := "house" if Net.map_style == "house" else "%s %d" % [Net.map_style, Net.map_number]
+	if key != _map_key:
+		menu.open("wait", "Building the map…")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if mine != _loading:
+			return
+		await _load_map(key)
+		if mine != _loading: # left, or a new match started meanwhile
+			return
 	match_view = MatchView.new(world, map, hud, picker)
 	add_child(match_view)
 	menu.close()
 	hud.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _load_map(key: String) -> void:
+	var fresh: Node3D = load("res://scenes/world.tscn").instantiate() if key == "house" else MapGen.make(Net.map_style, Net.map_number)
+	remove_child(world)
+	world.queue_free()
+	world = fresh
+	_map_key = key
+	add_child(world)
+	_apply_settings()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	map = GameMap.new(world)
 
 
 func _clear_match() -> void:
@@ -71,6 +100,7 @@ func _clear_match() -> void:
 
 
 func _ended(winner: int, score: Array) -> void:
+	_loading += 1
 	var mine: Sim.Body = match_view.me() if match_view else null
 	var text := "%s wins the match, %d to %d" % [Sim.TEAMS[winner], maxi(score[0], score[1]), mini(score[0], score[1])]
 	if mine:
@@ -86,6 +116,7 @@ func _ended(winner: int, score: Array) -> void:
 
 
 func _closed(reason: String) -> void:
+	_loading += 1
 	_clear_match()
 	menu.open("main", reason)
 

@@ -16,7 +16,9 @@ func go():
 	N.closed.connect(func(r): say("closed: '%s'" % r)); N.match_ended.connect(func(w, s): say("match ended %s %s, menu text: %s" % [w, s, main.menu._message]))
 	if role == "host":
 		N.me = {name="Hostess", gun=1, side=0}; say("host_direct -> '%s'" % N.host_direct())
-		await secs(4); say("players %s" % [N.players]); N.start_match()
+		await secs(4); say("players %s" % [N.players]); N.map_choice = "any"; N.start_match()
+		while not main.match_view: await process_frame
+		say("FINGER %s %d %s" % [N.map_style, N.map_number, str(main.map.solids).md5_text()])
 		var s = main.match_view.sim
 		var k = -1
 		for i in 10: if N.names[i] == "Bobby": k = i
@@ -31,7 +33,7 @@ func go():
 		s.score = [2, 2]
 		for b in s.bodies: if b.team == 1: b.out = true
 		await secs(6.0); say("running %s, players still connected %d" % [N.running, N.players.size()]); 
-		main.menu.open("lobby"); N.start_match(); await secs(1.0); say("rematch running %s" % N.running); await secs(1.0); N.leave(""); 
+		main.menu.open("lobby"); N.start_match(); await secs(1.0); say("REMATCH %s %d" % [N.map_style, N.map_number]); say("rematch running %s" % N.running); await secs(1.0); N.leave(""); 
 	else:
 		if role == "late": await secs(13.0)
 		else: await secs(1.5)
@@ -39,14 +41,14 @@ func go():
 		await secs(1.5); say("lobby sees %s" % [N.players])
 		if role == "bobby":
 			while not main.match_view: await process_frame
-			var v = main.match_view; say("my slot %d, tag names shown: %s" % [N.my_slot(), v.people.filter(func(q): return q.tag.visible).map(func(q): return q.tag.text)])
+			var v = main.match_view; say("FINGER %s %d %s" % [N.map_style, N.map_number, str(main.map.solids).md5_text()]); say("my slot %d, tag names shown: %s" % [N.my_slot(), v.people.filter(func(q): return q.tag.visible).map(func(q): return q.tag.text)])
 			await secs(1.5); say('cards up %s'%v.choosing); v._pick(0); await secs(.5); say('gun after picking sniper %d'%v.me().gun); v._pick(2); await secs(5.1); say('cards up %s'%v.choosing); hold("forward", true); var worst = 0.0
 			for i in 90: await process_frame; worst = maxf(worst, v.my_pos.distance_to(v.me().net_pos))
 			hold("forward", false); say("largest gap between my view and the host while running %.2f m" % worst)
 			await secs(.3); tap("fire"); await secs(.6); say("I see my ammo %d" % v.me().ammo)
 			await secs(6.4); v._pick(1) if v.choosing else null; await secs(.4); say("round %d cards %s gun %d quitting" % [v.sim.round_no, v.choosing, v.me().gun]); N.leave("")
 		else:
-			await secs(1.0); say("watching: slot %d view '%s'" % [N.my_slot(), main.match_view.hud.tip])
+			await secs(1.0); say("FINGER %s %d %s" % [N.map_style, N.map_number, str(main.map.solids).md5_text()]); say("watching: slot %d view '%s'" % [N.my_slot(), main.match_view.hud.tip])
 			await secs(3.0); say("now slot %d" % N.my_slot())
 			await secs(14.0)
 	await secs(.3); quit()
