@@ -1,0 +1,102 @@
+class_name Hud
+extends Control
+## Score, blaster, crosshair, scope and messages, drawn on top of the match.
+
+var title_font: Font = load("res://assets/fonts/title.woff2")
+var font: Font = load("res://assets/fonts/bold.woff2")
+var scope := false
+var team := 0
+var my_team := 0
+var score := [0, 0]
+var lineup := [[], []]
+var time_left := 0.0
+var blaster := ""
+var loaded := true
+var playing := true
+var headline := ""
+var subline := ""
+var tip := ""
+var notes := []                # [text, time it appeared]
+
+
+func _init() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_preset(PRESET_FULL_RECT)
+
+
+func add_note(text: String) -> void:
+	notes.append([text, Time.get_ticks_msec()])
+	if notes.size() > 5:
+		notes.pop_front()
+
+
+func _text(f: Font, at: Vector2, s: String, px: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> float:
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if align == HORIZONTAL_ALIGNMENT_CENTER:
+		at.x -= w / 2
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+		at.x -= w
+	draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(4, px / 5), Color(0.04, 0.06, 0.1, 0.75 * c.a))
+	draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	return w
+
+
+func _panel(r: Rect2, c: Color, radius := 10) -> void:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(radius)
+	s.anti_aliasing = true
+	draw_style_box(s, r)
+
+
+func _draw() -> void:
+	var mid := size / 2
+	if scope:
+		var r := size.y * 0.42
+		draw_arc(mid, r + size.x / 2, 0, TAU, 128, Color.BLACK, size.x)
+		draw_arc(mid, r, 0, TAU, 128, Color(0, 0, 0, 0.9), 6, true)
+		draw_line(mid - Vector2(r, 0), mid + Vector2(r, 0), Color(0, 0, 0, 0.7), 1.5)
+		draw_line(mid - Vector2(0, r), mid + Vector2(0, r), Color(0, 0, 0, 0.7), 1.5)
+		draw_circle(mid, 2.5, Color("#ff6a12"))
+	elif playing:
+		var col := Color.WHITE if loaded else Color(1, 1, 1, 0.45)
+		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			draw_line(mid + d * 8, mid + d * 17, Color(0, 0, 0, 0.55), 5)
+			draw_line(mid + d * 9, mid + d * 16, col, 2.5)
+		draw_circle(mid, 2.2, col)
+	# scores, with one mark for each player still in
+	for t in 2:
+		var s := -1.0 if t == 0 else 1.0
+		var x := mid.x + s * 46
+		var c := Art.TEAM_COLOR[t]
+		_panel(Rect2(x if s > 0 else x - 230, 16, 230, 46), Color(c.darkened(0.25), 0.92))
+		_text(title_font, Vector2(x + s * 26, 50), str(score[t]), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(font, Vector2(x + s * 52, 37), Sim.TEAMS[t] + (" (you)" if t == my_team else ""), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT if s > 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		for i in lineup[t].size():
+			var at := Vector2(x + s * (59 + i * 19), 50)
+			if lineup[t][i]:
+				draw_circle(at, 6, Color.WHITE, true, -1, true)
+			else:
+				draw_circle(at, 5, Color(1, 1, 1, 0.45), false, 2, true)
+	_text(font, Vector2(mid.x, 48), "%d:%02d" % [int(time_left) / 60, int(time_left) % 60], 28, Color.WHITE if time_left > 30 else Color("#ffd21f"), HORIZONTAL_ALIGNMENT_CENTER)
+	# blaster and dart
+	var low := size.y - 28
+	_text(title_font, Vector2(28, low), blaster, 34, Color.WHITE)
+	var wide := title_font.get_string_size(blaster, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	var dart := Vector2(28 + wide + 22, low - 12)
+	if loaded:
+		_panel(Rect2(dart - Vector2(0, 7), Vector2(46, 14)), Color("#2a63d6"), 4)
+		_panel(Rect2(dart + Vector2(38, -8), Vector2(18, 16)), Color("#ff6a12"), 8)
+	else:
+		_text(font, dart + Vector2(0, 8), "No dart", 22, Color("#ffd21f"))
+	if tip != "":
+		var w := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		_panel(Rect2(mid.x - w / 2 - 16, size.y - 118, w + 32, 38), Color(0.05, 0.08, 0.14, 0.72))
+		_text(font, Vector2(mid.x, size.y - 92), tip, 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	if headline != "":
+		_text(title_font, Vector2(mid.x, size.y * 0.2), headline, 60, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(font, Vector2(mid.x, size.y * 0.2 + 40), subline, 28, Color("#ffd21f"), HORIZONTAL_ALIGNMENT_CENTER)
+	var now := Time.get_ticks_msec()
+	notes = notes.filter(func(n): return now - n[1] < 6000)
+	for i in notes.size():
+		_text(font, Vector2(size.x - 28, 40 + i * 28), notes[i][0], 20, Color(1, 1, 1, clampf((6000 - now + notes[i][1]) / 800.0, 0, 1)), HORIZONTAL_ALIGNMENT_RIGHT)

@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/siding.png" id="1_u5tod"]
+[ext_resource type="Texture2D" path="res://assets/textures/siding_n.png" id="2_pasqg"]
+
+[resource]
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_u5tod")
+roughness = 0.7
+normal_enabled = true
+normal_scale = 0.8
+normal_texture = ExtResource("2_pasqg")
+texture_filter = 5

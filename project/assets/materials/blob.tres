@@ -1,0 +1,12 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/blob.png" id="1_pdd2m"]
+
+[resource]
+render_priority = -1
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 0.4)
+albedo_texture = ExtResource("1_pdd2m")
+texture_filter = 5

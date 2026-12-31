@@ -1,0 +1,435 @@
+class_name Sim
+extends RefCounted
+## The rules of a match. The host runs step(); friends receive pack() and run follow().
+
+const GUNS: Array[Dictionary] = [
+	{name = "Sniper", about = "Far and slow", speed = 75.0, range = 80.0, move = 2.4, length = 0.85, climb = 1.1},
+	{name = "Rifle", about = "Balanced", speed = 52.0, range = 30.0, move = 4.5, length = 0.6, climb = 0.8},
+	{name = "Pistol", about = "Short and fast", speed = 38.0, range = 15.0, move = 5.6, length = 0.3, climb = 0.6}]
+const TEAMS := ["Front yard", "Backyard"]
+const EYE := 1.6
+const WIN := 3           # rounds needed to win the match
+const ROUND_TIME := 200.0
+const COUNTDOWN := 7.0      # seconds to choose a blaster before each round
+const COUNT := 10
+const MAX_PITCH := 1.3
+# input layout: move x, move z, yaw, pitch, shots pressed, gate presses, blaster choice, climb presses
+enum {MX, MZ, YAW, PITCH, FIRE, USE, GUN, CLIMB, INPUTS}
+
+class Body:
+	var i := 0
+	var team := 0
+	var gun := 1
+	var pick := 1
+	var pos := Vector2.ZERO
+	var yaw := 0.0
+	var pitch := 0.0
+	var out := false
+	var ammo := 1
+	var lift := 0.0
+	var climbing := false
+	var ct := 0.0
+	var c0 := Vector2.ZERO
+	var c1 := Vector2.ZERO
+	var seen := PackedInt32Array([-1, -1, -1]) # last fire, use and climb counts; -1 = not heard from yet
+	var path := PackedVector2Array()
+	var seen_at := 0.0
+	var err := Vector2.ZERO
+	var think := 0.0
+	var net_pos := Vector2.ZERO
+	var net_yaw := 0.0
+
+class Dart:
+	var p := Vector3.ZERO
+	var v := Vector3.ZERO
+	var far := 0.0
+	var reach := 0.0
+	var by := 0
+
+var map: GameMap
+var bodies: Array[Body] = []
+var darts: Array[Dart] = []
+var drops: Array[Vector2] = []
+var names: Array = []              # one per body, "" for a computer player
+var gates := 0                     # bit mask of open gates
+var round_no := 1
+var score := [0, 0]
+var clock := 0.0
+var pause := 0.0
+var winner := -1
+var note := ""
+var spawn_t := 0.0
+var new_round := false             # set when a fresh round has just begun
+
+
+func _init(m: GameMap) -> void:
+	map = m
+	for i in COUNT:
+		var b := Body.new()
+		b.i = i
+		b.team = 0 if i < 5 else 1
+		b.gun = i % 3
+		b.pick = b.gun
+		bodies.append(b)
+		names.append("")
+	spawn()
+
+
+func who(i: int) -> String:
+	return names[i] if names[i] != "" else "Computer %d" % (i + 1)
+
+
+func alive(team: int) -> int:
+	return bodies.reduce(func(n, b): return n + (1 if b.team == team and not b.out else 0), 0)
+
+
+func spawn() -> void:
+	for b in bodies:
+		var s := -1.0 if b.team else 1.0
+		b.pos = Vector2([-14, -7, 0, 7, 14][b.i % 5] * s, s * 29.5)
+		b.yaw = PI if b.team else 0.0
+		b.pitch = 0.0
+		b.out = false
+		b.climbing = false
+		b.lift = 0.0
+		b.ammo = 1
+		b.path = PackedVector2Array()
+		b.seen_at = 0.0
+		b.think = 0.0
+		b.gun = b.pick
+		b.net_pos = b.pos
+		b.net_yaw = b.yaw
+	darts.clear()
+	drops = map.spots.duplicate()
+	gates = 0
+	clock = 0.0
+	spawn_t = 0.0
+	new_round = true
+
+
+## humans maps a body number to that player's latest input.
+func step(dt: float, humans: Dictionary) -> void:
+	if winner >= 0:
+		return
+	if pause > 0.0:
+		pause -= dt
+		if pause <= 0.0:
+			if score[0] >= WIN or score[1] >= WIN:
+				winner = 0 if score[0] > score[1] else 1
+				return
+			round_no += 1
+			note = ""
+			spawn()
+		return
+	clock += dt
+	spawn_t += dt
+	for b in bodies:
+		var inp: Variant = humans.get(b.i)
+		if inp == null:
+			b.seen.fill(-1)
+			if b.climbing:
+				_climbing(b, dt)
+			elif not b.out and clock >= COUNTDOWN:
+				_bot(b, dt)
+			continue
+		if inp[GUN] >= 0 and inp[GUN] < 3:
+			b.pick = int(inp[GUN])
+			if clock < COUNTDOWN and not b.out: # still choosing
+				b.gun = b.pick
+		var pressed := [false, false, false]
+		for k in 3:
+			var n := int(inp[[FIRE, USE, CLIMB][k]])
+			pressed[k] = b.seen[k] >= 0 and b.seen[k] != n
+			b.seen[k] = n
+		if b.out:
+			b.climbing = false
+			b.lift = 0.0
+			continue
+		b.yaw = inp[YAW]
+		b.pitch = clampf(inp[PITCH], -MAX_PITCH, MAX_PITCH)
+		if b.climbing: # climbing takes both hands, so no shooting until you land
+			_climbing(b, dt)
+			continue
+		if clock >= COUNTDOWN:
+			b.pos = move(b.pos, b.gun, inp[MX], inp[MZ], b.yaw, dt)
+		if pressed[0]:
+			_shoot(b)
+		if pressed[1]:
+			_use_gate(b)
+		if pressed[2]:
+			_climb(b)
+	for i in 3:
+		_fly(dt / 3.0)
+	for b in bodies:
+		if not b.out and not b.ammo:
+			for k in drops.size():
+				if drops[k].distance_to(b.pos) < 0.9:
+					drops.remove_at(k)
+					b.ammo = 1
+					break
+	if spawn_t > 8.0:
+		spawn_t = 0.0
+		var free := map.spots.filter(func(s): return not drops.any(func(d): return d.distance_to(s) < 1.0))
+		if not free.is_empty():
+			drops.append(free.pick_random())
+	var a := [alive(0), alive(1)]
+	if a[0] == 0 or a[1] == 0 or clock > COUNTDOWN + ROUND_TIME:
+		var w := -1 if a[0] == a[1] else (0 if a[0] > a[1] else 1)
+		if w >= 0:
+			score[w] += 1
+		note = "Round drawn" if w < 0 else "%s takes round %d" % [TEAMS[w], round_no]
+		pause = 4.0
+
+
+func move(p: Vector2, gun: int, mx: float, mz: float, yaw: float, dt: float) -> Vector2:
+	var v := Vector2(clampf(mx, -1, 1), clampf(mz, -1, 1)).limit_length()
+	if v == Vector2.ZERO:
+		return p
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var right := Vector2(cos(yaw), -sin(yaw))
+	return map.walk(p, (fwd * v.y + right * v.x) * GUNS[gun].move * dt, gates)
+
+
+func gate_near(p: Vector2, reach := 2.2) -> int:
+	var best := -1
+	for g in 4:
+		var d := p.distance_to(Vector2(map.gates[g].x, map.gates[g].z))
+		if d < reach:
+			reach = d
+			best = g
+	return best
+
+
+func _use_gate(b: Body) -> void:
+	var g := gate_near(b.pos)
+	if g < 0:
+		return
+	var at := Vector2(map.gates[g].x, map.gates[g].z)
+	if gates & (1 << g) and bodies.any(func(o): return not o.out and absf(o.pos.x - at.x) < 1.35 and absf(o.pos.y - at.y) < 0.55):
+		return # someone is standing in it
+	gates ^= 1 << g
+
+
+func _climb(b: Body) -> void:
+	if b.out or b.climbing or clock < COUNTDOWN:
+		return
+	var o := map.window_by(b.pos)
+	if not o.is_empty():
+		b.climbing = true
+		b.ct = 0.0
+		b.c0 = b.pos
+		b.c1 = o.to
+
+
+func _climbing(b: Body, dt: float) -> void:
+	b.ct = minf(1.0, b.ct + dt / GUNS[b.gun].climb)
+	b.pos = b.c0.lerp(b.c1, b.ct)
+	b.lift = 0.36 * pow(maxf(0.0, sin(PI * b.ct)), 0.6)
+	if b.ct >= 1.0:
+		b.climbing = false
+		b.lift = 0.0
+
+
+func _shoot(b: Body) -> void:
+	if b.out or b.climbing or not b.ammo or clock < COUNTDOWN:
+		return
+	b.ammo = 0
+	var d := Dart.new()
+	d.p = Vector3(b.pos.x, EYE - 0.06, b.pos.y)
+	d.v = Vector3(-sin(b.yaw) * cos(b.pitch), sin(b.pitch), -cos(b.yaw) * cos(b.pitch)) * GUNS[b.gun].speed
+	d.reach = GUNS[b.gun].range
+	d.by = b.i
+	darts.append(d)
+
+
+func _drop(p: Vector2) -> void:
+	if map.stuck(p.x, p.y, -1):
+		for o in [Vector2(0.7, 0), Vector2(-0.7, 0), Vector2(0, 0.7), Vector2(0, -0.7)]:
+			if not map.stuck(p.x + o.x, p.y + o.y, -1):
+				p += o
+				break
+	drops.append(p)
+	if drops.size() > 30:
+		drops.pop_front()
+
+
+func _fly(dt: float) -> void:
+	for k in range(darts.size() - 1, -1, -1):
+		var d := darts[k]
+		var a := d.p
+		d.v.y -= (28.0 if d.far > d.reach else 0.6) * dt
+		d.p += d.v * dt
+		d.far += d.v.length() * dt
+		if d.far > d.reach:
+			d.v.x *= 1.0 - 2.5 * dt
+			d.v.z *= 1.0 - 2.5 * dt
+		var t := map.ray(a, d.p, gates)
+		var hit: Body = null
+		var a2 := Vector2(a.x, a.z)
+		var step2 := Vector2(d.p.x, d.p.z) - a2
+		for b in bodies:
+			if b.out or b.team == bodies[d.by].team:
+				continue
+			var u := clampf((b.pos - a2).dot(step2) / maxf(step2.length_squared(), 0.000001), 0.0, 1.0)
+			var y := lerpf(a.y, d.p.y, u)
+			if u < t and y > b.lift * 2.6 and y < 1.85 + b.lift and (a2 + step2 * u).distance_to(b.pos) < 0.36:
+				t = u
+				hit = b
+		if hit:
+			hit.out = true
+			if hit.ammo:
+				_drop(hit.pos)
+			bodies[d.by].ammo = 1 # a tag gives you your dart back
+			note = "%s tagged %s" % [who(d.by), who(hit.i)]
+			darts.remove_at(k)
+		elif t <= 1.0 or d.p.y < 0.05:
+			_drop(a2 + step2 * (maxf(0.0, t - 0.05) if t <= 1.0 else 1.0))
+			darts.remove_at(k)
+
+
+func _bot(b: Body, dt: float) -> void:
+	var gun := GUNS[b.gun]
+	b.think -= dt
+	var foe: Body = null
+	var d := minf(gun.range * 1.1, 40.0)
+	for o in bodies:
+		if o.out or o.team == b.team:
+			continue
+		var q := o.pos.distance_to(b.pos)
+		if q < d and map.sees(b.pos, o.pos, gates):
+			d = q
+			foe = o
+	if foe and b.ammo:
+		if b.seen_at == 0.0:
+			b.seen_at = clock + randf_range(0.55, 1.15)
+			b.err = Vector2(randf_range(-0.045, 0.045), randf_range(-0.03, 0.03))
+		var to := foe.pos - b.pos
+		var yaw := atan2(-to.x, -to.y)
+		var turn := angle_difference(b.yaw, yaw)
+		b.yaw += clampf(turn, -5.0 * dt, 5.0 * dt)
+		b.pitch = atan2(1.2 - EYE, d) + b.err.y
+		if clock > b.seen_at and absf(turn) < 0.08:
+			b.yaw = yaw + b.err.x
+			_shoot(b)
+			b.seen_at = 0.0
+		return
+	b.seen_at = 0.0
+	if b.think <= 0.0 or b.path.is_empty():
+		b.think = randf_range(1.0, 2.0)
+		var best := 1e9
+		var goal := Vector2.INF
+		var list: Array = drops
+		if b.ammo:
+			list = bodies.filter(func(o): return not o.out and o.team != b.team).map(func(o): return o.pos)
+		for p: Vector2 in list:
+			var q := p.distance_to(b.pos) * randf_range(0.8, 1.3)
+			if q < best:
+				best = q
+				goal = p
+		b.path = map.route(b.pos, goal) if best < 1e9 else PackedVector2Array()
+	if b.path.is_empty():
+		return
+	var n := b.path[0]
+	var l := n.distance_to(b.pos)
+	if l < 0.35:
+		b.path.remove_at(0)
+		return
+	var o := map.window_by(b.pos)
+	if not o.is_empty():
+		var mine: float = (b.pos.y if o.axis == "x" else b.pos.x) - o.at
+		var next: float = (n.y if o.axis == "x" else n.x) - o.at
+		if mine * next < 0 and n.distance_to(o.to) < 1.0:
+			b.yaw = atan2(b.pos.x - o.to.x, b.pos.y - o.to.y)
+			b.pitch = 0.0
+			_climb(b)
+			return
+	var dir := (n - b.pos) / l
+	b.yaw = lerp_angle(b.yaw, atan2(-dir.x, -dir.y), minf(1.0, dt * 14.0))
+	b.pitch = 0.0
+	var s := minf(l, gun.move * 0.8 * dt)
+	var was := b.pos
+	b.pos = map.walk(b.pos, dir * s, gates)
+	if b.pos.distance_to(was) < s * 0.3:
+		var g := gate_near(b.pos, 1.6)
+		if g >= 0 and not (gates & (1 << g)):
+			gates |= 1 << g
+		else:
+			b.think = 0.0
+			b.pos = map.walk(b.pos, Vector2(randf_range(-s, s), randf_range(-s, s)) * 2.0, gates)
+
+
+# ---- sending the match to friends ----
+
+func pack() -> PackedByteArray:
+	var s := StreamPeerBuffer.new()
+	s.put_u8(round_no)
+	s.put_u8(score[0])
+	s.put_u8(score[1])
+	s.put_float(clock)
+	s.put_u8(1 if pause > 0.0 else 0)
+	s.put_u8(gates)
+	for b in bodies:
+		s.put_u8((1 if b.out else 0) | (2 if b.ammo else 0) | (4 if b.climbing else 0) | (b.gun << 3))
+		for v in [b.pos.x, b.pos.y, wrapf(b.yaw, -PI, PI), b.pitch, b.lift]:
+			s.put_16(int(roundf(v * 900.0))) # about a millimetre
+	s.put_u8(mini(darts.size(), 10))
+	for d in darts.slice(0, 10):
+		for v in [d.p.x, d.p.y, d.p.z]:
+			s.put_16(int(roundf(v * 400.0)))
+		for v in [d.v.x, d.v.y, d.v.z]:
+			s.put_16(int(roundf(clampf(v, -300, 300) * 100.0)))
+	s.put_u8(mini(drops.size(), 30))
+	for p in drops.slice(0, 30):
+		s.put_16(int(roundf(p.x * 400.0)))
+		s.put_16(int(roundf(p.y * 400.0)))
+	s.put_utf8_string(note.left(60))
+	return s.data_array
+
+
+func unpack(bytes: PackedByteArray) -> void:
+	var s := StreamPeerBuffer.new()
+	s.data_array = bytes
+	if bytes.size() < 10 + COUNT * 11:
+		return
+	var r := s.get_u8()
+	score = [s.get_u8(), s.get_u8()]
+	clock = s.get_float()
+	pause = float(s.get_u8())
+	gates = s.get_u8()
+	for b in bodies:
+		var f := s.get_u8()
+		b.out = f & 1
+		b.ammo = 1 if f & 2 else 0
+		b.climbing = f & 4
+		b.gun = clampi(f >> 3, 0, 2)
+		b.net_pos = Vector2(s.get_16(), s.get_16()) / 900.0
+		b.net_yaw = s.get_16() / 900.0
+		b.pitch = s.get_16() / 900.0
+		b.lift = clampf(s.get_16() / 900.0, 0.0, 0.4)
+	darts.clear()
+	for i in mini(s.get_u8(), 10):
+		var d := Dart.new()
+		d.p = Vector3(s.get_16(), s.get_16(), s.get_16()) / 400.0
+		d.v = Vector3(s.get_16(), s.get_16(), s.get_16()) / 100.0
+		darts.append(d)
+	drops.clear()
+	for i in mini(s.get_u8(), 30):
+		drops.append(Vector2(s.get_16(), s.get_16()) / 400.0)
+	note = s.get_utf8_string().left(60)
+	if r != round_no or clock < 0.2 and new_round:
+		for b in bodies:
+			b.pos = b.net_pos
+			b.yaw = b.net_yaw
+	if r != round_no:
+		round_no = r
+		new_round = true
+
+
+## Smooths what arrived from the host between updates.
+func follow(dt: float) -> void:
+	var k := 1.0 - pow(0.000001, dt)
+	for b in bodies:
+		b.pos = b.net_pos if b.pos.distance_to(b.net_pos) > 3.0 else b.pos.lerp(b.net_pos, k)
+		b.yaw = lerp_angle(b.yaw, b.net_yaw, k)
+	for d in darts:
+		d.p += d.v * dt
