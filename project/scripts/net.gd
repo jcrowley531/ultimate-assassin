@@ -13,10 +13,11 @@ signal steam_changed
 const STEAM_APP_ID := 480
 const PORT := 24570
 const MAX_PLAYERS := 10
+const CHOOSING := -2
 
 var mode := ""                 # "", "solo", "direct" or "steam"
 var status := ""
-var players := {}              # peer id -> {name, gun, side}; side is -1 for any team
+var players := {}              # peer id -> {name, gun, side}; side is -1 for any team, CHOOSING while a friend who just joined decides
 var slots := []                # peer id playing each body, 0 for a computer player
 var names := []
 var running := false
@@ -81,6 +82,7 @@ func join_direct(address: String) -> String:
 		return "Type the host's address, for example 192.168.1.20"
 	multiplayer.multiplayer_peer = peer
 	mode = "direct"
+	me.side = CHOOSING
 	status = "Connecting…"
 	lobby_changed.emit()
 	_give_up_after(8.0)
@@ -111,6 +113,8 @@ func leave(reason := "") -> void:
 
 
 func _reset() -> void:
+	if me.side == CHOOSING or mode != "" and not is_host(): # back to my own usual team
+		me.side = clampi(Settings.data.side, -1, 1)
 	_try += 1
 	mode = ""
 	running = false
@@ -166,10 +170,18 @@ func _hello(who: String, gun: int, side: int, version: int) -> void:
 	if is_new and players.size() >= MAX_PLAYERS:
 		_refused.rpc_id(id, "That game is full.")
 		return
-	players[id] = {name = clean_name(who), gun = clampi(gun, 0, 2), side = clampi(side, -1, 1)}
+	side = clampi(side, CHOOSING, 1)
+	if side >= 0 and on_side(side, id).size() >= Sim.COUNT / 2: # full: stay as they were
+		side = CHOOSING if is_new else players[id].side
+	players[id] = {name = clean_name(who), gun = clampi(gun, 0, 2), side = side}
 	_share_lobby()
 	if running and is_new: # watches until the next round starts, then takes over a computer player
 		_begin.rpc_id(id, slots, names, map_style, map_number)
+
+
+## Everyone who has picked this team, leaving out one player if asked.
+func on_side(side: int, but := 0) -> Array:
+	return players.keys().filter(func(id): return id != but and players[id].side == side)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -187,6 +199,8 @@ func _share_lobby() -> void:
 func _lobby(list: Dictionary, choice: String) -> void:
 	players = list
 	map_choice = choice
+	if players.has(my_id()):
+		me.side = players[my_id()].side
 	if status == "Connecting…":
 		status = ""
 	lobby_changed.emit()
@@ -216,7 +230,7 @@ func start_match() -> void:
 		slots.append(0)
 		names.append("")
 	inputs = {}
-	seat_waiting()
+	seat_waiting(true)
 	if map_choice != "again":
 		map_number = randi() % 100000
 		map_style = MapGen.resolve(map_choice, map_number)
@@ -227,9 +241,10 @@ func start_match() -> void:
 
 
 ## Gives everyone without a body one of the computer players', on the side they asked for while there is room.
-func seat_waiting() -> bool:
+## Friends who are still choosing a team wait, unless everyone is about to start.
+func seat_waiting(everyone := false) -> bool:
 	var changed := false
-	var waiting := players.keys().filter(func(id): return not id in slots)
+	var waiting := players.keys().filter(func(id): return not id in slots and (everyone or players[id].side != CHOOSING))
 	waiting.sort_custom(func(a, b): return players[a].side > players[b].side) # those who picked a side go first
 	for id in waiting:
 		var free := range(Sim.COUNT).filter(func(i): return slots[i] == 0)
@@ -379,6 +394,7 @@ func join_steam(id: int) -> void:
 		leave("")
 	_reset()
 	mode = "steam"
+	me.side = CHOOSING
 	status = "Connecting…"
 	steam.joinLobby(id)
 	lobby_changed.emit()

@@ -415,7 +415,7 @@ func _update_hud() -> void:
 			hud.add_note(sim.note)
 	hud.tip = ""
 	if not mine:
-		hud.tip = "Watching. You join in when the next round starts." if Net.players.size() <= Sim.COUNT else "Watching"
+		hud.tip = ("" if Net.me.side == Net.CHOOSING else "Watching. You join in when the next round starts.") if Net.players.size() <= Sim.COUNT else "Watching"
 	elif mine.out:
 		hud.tip = "You're out. Watching %s." % sim.who(b.i)
 	elif left <= 0 and sim.pause == 0.0 and not mine.climbing:

@@ -36,6 +36,7 @@ func _ready() -> void:
 	Net.closed.connect(_closed)
 	menu.resume_pressed.connect(_pause.bind(false))
 	menu.leave_match_pressed.connect(func(): Net.leave(""))
+	menu.team_picked.connect(_pause.bind(false))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	map = GameMap.new(world)
@@ -72,6 +73,10 @@ func _begin() -> void:
 	menu.close()
 	hud.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if Net.me.side == Net.CHOOSING and Net.my_slot() < 0: # joined halfway through: pick a team while watching
+		match_view.paused = true
+		menu.open("team")
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _load_map(key: String) -> void:
@@ -136,7 +141,7 @@ func _pause(on: bool) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if e.is_action_pressed("menu") and match_view:
+	if e.is_action_pressed("menu") and match_view and menu.screen != "team":
 		_pause(not match_view.paused)
 		get_viewport().set_input_as_handled()
 

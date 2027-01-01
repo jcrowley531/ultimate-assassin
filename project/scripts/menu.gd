@@ -4,9 +4,10 @@ extends Control
 
 signal resume_pressed
 signal leave_match_pressed
+signal team_picked
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Hold Shift to sprint and Ctrl to crouch."
+const NEWS := "Friends pick a team when they join. Sprint works as soon as the bar starts to fill."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")
@@ -35,7 +36,7 @@ func _ready() -> void:
 	_panel.set_anchors_preset(PRESET_LEFT_WIDE)
 	_panel.custom_minimum_size.x = 560
 	add_child(_panel)
-	Net.lobby_changed.connect(func(): if screen == "lobby": open("lobby"))
+	Net.lobby_changed.connect(_lobby_news)
 
 
 func _make_theme() -> Theme:
@@ -167,6 +168,14 @@ func _click() -> void:
 	p.play()
 
 
+## Follows the connection: accepting an invite can happen on any screen, and a friend who joins picks a team first.
+func _lobby_news() -> void:
+	if Net.mode != "steam" and Net.mode != "direct":
+		return
+	if screen in ["lobby", "team"] or screen in ["main", "join", "settings"] and not Net.running:
+		open("team" if Net.me.side == Net.CHOOSING and not Net.players.is_empty() else ("lobby" if screen != "team" or not Net.running else "team"))
+
+
 # ---- screens ----
 
 func close() -> void:
@@ -191,6 +200,8 @@ func open(what: String, message := "") -> void:
 	_box.size_flags_horizontal = SIZE_EXPAND_FILL
 	_box.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.add_child(_box)
+	_panel.custom_minimum_size.x = 680 if what in ["team", "lobby"] else 560
+	_panel.size.x = 0
 	call("_" + what + "_screen")
 	for b in _box.find_children("*", "Button", true, false):
 		if not b.disabled and b.theme_type_variation == "Main":
@@ -245,6 +256,69 @@ func _loadout() -> void:
 		Settings.put("side", v)
 		Net.set_me({side = v})
 		open(screen, _message))
+
+
+## Both teams side by side: who is on each, and a button to join it.
+func _teams() -> void:
+	var r := _row()
+	for t in 2:
+		var on := Net.on_side(t)
+		var mine: bool = Net.me.side == t
+		var card := PanelContainer.new()
+		var look := StyleBoxFlat.new()
+		look.bg_color = Color(Art.TEAM_COLOR[t].darkened(0.55), 0.95)
+		look.set_corner_radius_all(10)
+		look.set_content_margin_all(14)
+		look.set_border_width_all(3)
+		look.border_color = Color.WHITE if mine else Art.TEAM_COLOR[t]
+		card.add_theme_stylebox_override("panel", look)
+		card.size_flags_horizontal = SIZE_EXPAND_FILL
+		r.add_child(card)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 4)
+		card.add_child(col)
+		_label(Sim.TEAMS[t], "", col).add_theme_font_override("font", load("res://assets/fonts/bold.woff2"))
+		_label("%d of 5 players" % on.size(), "Quiet", col)
+		for k in 5:
+			var l := _label(Net.players[on[k]].name + (" (you)" if on[k] == Net.my_id() else "") if k < on.size() else "Open", "" if k < on.size() else "Quiet", col)
+			l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			l.clip_text = true
+			if k >= on.size():
+				l.modulate.a = 0.55
+		var b := _button("Your team" if mine else ("Full" if on.size() >= 5 else "Join"), _pick_team.bind(t), "Chosen" if mine else "", col)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.disabled = on.size() >= 5 and not mine
+		if not mine:
+			for s in [["normal", 0.0], ["hover", 0.15]]:
+				var paint: StyleBoxFlat = b.get_theme_stylebox(s[0]).duplicate()
+				paint.bg_color = Art.TEAM_COLOR[t].lightened(s[1])
+				b.add_theme_stylebox_override(s[0], paint)
+	_button("Either team is fine" if Net.me.side == -1 else "I don't mind, put me on either team", _pick_team.bind(-1), "Chosen" if Net.me.side == -1 else "")
+	for q in [[-1, "Either team: "], [Net.CHOOSING, "Still choosing: "]]:
+		var who := Net.on_side(q[0]).map(func(id): return Net.players[id].name)
+		if not who.is_empty():
+			_label(q[1] + ", ".join(who), "Quiet")
+
+
+func _pick_team(t: int) -> void:
+	var first: bool = Net.me.side == Net.CHOOSING
+	if Net.is_host():
+		Settings.put("side", t)
+	Net.set_me({side = t})
+	if first and Net.running:
+		team_picked.emit()
+	else:
+		open("lobby")
+
+
+func _team_screen() -> void:
+	_label("Pick your team", "Title")
+	if Net.players.has(1):
+		_label("You joined %s's game." % Net.players[1].name + (" The match has already started, so you'll jump in when the next round begins." if Net.running else ""))
+	_gap(4)
+	_teams()
+	_spring()
+	_button("Leave", func(): Net.leave(""))
 
 
 func _map_name() -> String:
@@ -349,18 +423,8 @@ func _lobby_screen() -> void:
 	if Net.status != "":
 		_label(Net.status, "Quiet")
 	if not Net.players.is_empty():
-		_label("Players: %d of %d" % [Net.players.size(), Net.MAX_PLAYERS])
-		for id in Net.players:
-			var p: Dictionary = Net.players[id]
-			var r := _row()
-			var l := _label(p.name + (" (you)" if id == Net.my_id() else "") + (", host" if id == 1 else ""), "", r)
-			l.size_flags_horizontal = SIZE_EXPAND_FILL
-			var side := _label(["Any team", "Front yard", "Backyard"][p.side + 1], "Quiet", r)
-			side.autowrap_mode = TextServer.AUTOWRAP_OFF
-			if p.side >= 0:
-				side.add_theme_color_override("font_color", Art.TEAM_COLOR[p.side].lightened(0.35))
-		_gap(4)
-		_loadout()
+		_label("Players: %d of %d. Host: %s" % [Net.players.size(), Net.MAX_PLAYERS, Net.players[1].name if Net.players.has(1) else ""])
+		_teams()
 		_gap(4)
 		if Net.is_host():
 			_map_row()
@@ -417,7 +481,7 @@ func _controls() -> void:
 	g.add_theme_constant_override("h_separation", 24)
 	g.add_theme_constant_override("v_separation", 2)
 	_box.add_child(g)
-	for c in [["Move", "W A S D"], ["Sprint", "Hold Shift"], ["Crouch", "Hold Ctrl"], ["Aim and fire", "Mouse and left click, or F"], ["Climb through a window", "Space"], ["Open or close a gate", "E"], ["Sniper scope", "Right click or Q"], ["Choose a blaster", "1, 2, 3 or click, before each round"], ["Scoreboard", "Hold Tab"], ["Menu", "Esc"]]:
+	for c in [["Move", "W A S D"], ["Sprint, as long as the bar lasts", "Hold Shift"], ["Crouch", "Hold Ctrl"], ["Aim and fire", "Mouse and left click, or F"], ["Climb through a window", "Space"], ["Open or close a gate", "E"], ["Sniper scope", "Right click or Q"], ["Choose a blaster", "1, 2, 3 or click, before each round"], ["Scoreboard", "Hold Tab"], ["Menu", "Esc"]]:
 		for i in 2:
 			var l := _label(c[i], "Quiet" if i == 0 else "", g)
 			l.autowrap_mode = TextServer.AUTOWRAP_OFF

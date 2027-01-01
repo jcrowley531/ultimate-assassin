@@ -20,9 +20,10 @@ func _initialize():
 	me.pos = Vector2(21, 30.8); var n := 0
 	while not me.tired: hold.call(1 / 60.0, 1, 1); n += 1; if n % 60 == 0: me.pos.x = 21
 	print("burst lasted ", n / 60.0, " s"); print("sprint held while tired ", hold.call(1, 1, 1))
-	n = 60
-	while me.tired: hold.call(1 / 60.0, 0, 0); n += 1
-	print("came back after ", n / 60.0, " s"); me.pos = Vector2(21, 30.8); print("sprint ", hold.call(1, 1, 1))
+	while not me.tired: hold.call(1 / 60.0, 1, 1)
+	hold.call(.5, 0, 0); n = 0; me.pos = Vector2(21, 30.8); print("let go for half a second: bar ", snappedf(me.energy, .01), " can sprint ", not me.tired)
+	while not me.tired: hold.call(1 / 60.0, 1, 1); n += 1
+	print("short sprint of ", n / 60.0, " s"); hold.call(3.5, 0, 0); me.pos = Vector2(21, 30.8); print("sprint ", hold.call(1, 1, 1))
 	# a dart at head height misses someone crouching
 	s.bodies[1].out = false # a teammate keeps the round going
 	for held in [0, 2]:

@@ -1,7 +1,7 @@
 {
- "build": 6,
+ "build": 7,
  "base": 1,
- "file": "6.pck",
- "sha256": "b1fe5c50fcdcaca3d546eeb530ca1c9fa6335f2d82278c395b05ca664365adbc",
- "note": "Hold Shift to sprint and Ctrl to crouch."
+ "file": "7.pck",
+ "sha256": "58f3099d902ddaadd0963d01ab69745f2758a166412fc0141e2e2784b6f0364d",
+ "note": "Friends pick a team when they join. Sprint works as soon as the bar starts to fill."
 }

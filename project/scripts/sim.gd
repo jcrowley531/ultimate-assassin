@@ -37,7 +37,7 @@ class Body:
 	var lift := 0.0
 	var sprinting := false
 	var energy := 1.0          # how much sprint is left
-	var tired := false         # used it all up: wait for a full burst
+	var tired := false         # ran out with sprint still held: see step()
 	var crouching := false
 	var duck := 0.0            # 0 standing, 1 fully crouched
 	var climbing := false
@@ -184,10 +184,12 @@ func step(dt: float, humans: Dictionary) -> void:
 	for b in bodies:
 		if b.sprinting:
 			b.energy = maxf(0.0, b.energy - dt / SPRINT_TIME)
-			b.tired = b.tired or b.energy == 0.0
+			b.tired = b.energy == 0.0
 		else:
 			b.energy = minf(1.0, b.energy + dt / SPRINT_REST)
-			b.tired = b.tired and b.energy < 1.0
+			# let go of sprint and press it again to use whatever has come back; holding it waits for a little more
+			var held: bool = humans.has(b.i) and int(humans[b.i][HELD]) & 1 != 0
+			b.tired = b.tired and b.energy < 0.3 and (held or not humans.has(b.i))
 		b.duck = move_toward(b.duck, 1.0 if b.crouching else 0.0, dt / 0.16)
 	for i in 3:
 		_fly(dt / 3.0)

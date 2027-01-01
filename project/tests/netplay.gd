@@ -38,7 +38,7 @@ func go():
 		if role == "late": await secs(13.0)
 		else: await secs(1.5)
 		N.me = {name="Bobby" if role == "bobby" else "Late Larry", gun=2, side=1 if role == "bobby" else 0}; N.join_direct("127.0.0.1")
-		await secs(1.5); say("lobby sees %s" % [N.players])
+		await secs(1.5); say("SCREEN %s running %s" % [main.menu.screen, N.running]); main.menu._pick_team(1 if role == "bobby" else 0); await secs(.3); say("then %s side %d" % [main.menu.screen, N.me.side]); say("lobby sees %s" % [N.players])
 		if role == "bobby":
 			while not main.match_view: await process_frame
 			var v = main.match_view; say("FINGER %s %d %s" % [N.map_style, N.map_number, str(main.map.solids).md5_text()]); say("my slot %d, tag names shown: %s" % [N.my_slot(), v.people.filter(func(q): return q.tag.visible).map(func(q): return q.tag.text)])
