@@ -42,6 +42,17 @@ static func part(file: String, shiny: bool, parent: Node, at := Vector3.ZERO, cl
 	return m
 
 
+## Soft footsteps, a different one each time. Several can overlap, so a new step never cuts off the last one.
+static func footsteps() -> AudioStreamRandomizer:
+	var r := AudioStreamRandomizer.new()
+	for i in 4:
+		r.add_stream(-1, load("res://assets/sounds/step%d.wav" % i))
+	r.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	r.random_pitch = 1.08
+	r.random_volume_offset_db = 1.5
+	return r
+
+
 static func dart() -> Node3D:
 	var n := Node3D.new()
 	part("dart", true, n)

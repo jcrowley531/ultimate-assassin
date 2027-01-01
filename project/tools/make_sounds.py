@@ -13,7 +13,17 @@ def shot(f,d,snap):  # spring clack, then a hollow pop of air
     q=t(d);n=rng.normal(size=len(q));ph=2*np.pi*np.cumsum(f*(1+1.6*np.exp(-q*45)))/R
     return np.sin(ph)*np.exp(-q*26)+.7*lp(n,.25)*np.exp(-q*34)+snap*(n-lp(n,.4))*np.exp(-q*160)
 save('shot0',shot(105,.45,.5));save('shot1',shot(165,.35,.5));save('shot2',shot(240,.28,.6),.7)
-q=t(.09);save('step',lp(rng.normal(size=len(q)),.09)*np.exp(-q*55)*np.minimum(1,q*500),.6)
+rng.normal(size=len(t(.09)))  # keeps the sounds below the same as before
+# footsteps: a soft heel, then a softer toe, each easing in and out so nothing clicks. Four, so they don't repeat.
+sr=np.random.default_rng(21)
+def step(heel,gap):
+    q=t(.24);bump=lambda at,rise,fall:np.where(q<at,0,np.sin(np.clip((q-at)/rise,0,1)*np.pi/2)**2*np.exp(-np.maximum(0,q-at-rise)/fall))
+    soft=lambda k:lp(lp(lp(sr.normal(size=len(q)),k),k),k)
+    unit=lambda x:x/np.std(x)
+    low=np.sin(2*np.pi*np.cumsum(heel*(1+.25*np.exp(-q*30)))/R)
+    x=(low+.55*unit(soft(.11)))*bump(0,.014,.028)+(.35*low+.40*unit(soft(.13)))*bump(gap,.018,.030)
+    return x*np.sin(np.clip((.24-q)/.06,0,1)*np.pi/2)**2
+for i,(f,g) in enumerate([(128,.060),(118,.068),(137,.055),(123,.064)]):save(f'step{i}',step(f,g),.5)
 def notes(fs,gap,d,dec):
     x=np.zeros(int(R*(gap*len(fs)+d)))
     for i,f in enumerate(fs):

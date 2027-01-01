@@ -57,8 +57,8 @@ func _ready() -> void:
 	camera.make_current()
 	for p in [_shot_sound, _ui_sound, _step_sound]:
 		add_child(p)
-	_step_sound.stream = load("res://assets/sounds/step.wav")
-	_step_sound.volume_db = -14.0
+	_step_sound.stream = Art.footsteps()
+	_step_sound.max_polyphony = 3
 	for i in 12:
 		var d := Art.dart()
 		var trail := MeshInstance3D.new()
@@ -363,7 +363,7 @@ func _draw_camera(dt: float) -> void:
 			var was := floori(_bob / PI)
 			_bob += d * 3.4
 			if floori(_bob / PI) != was and mine and b.lift == 0.0 and _duck < 0.5:
-				_step_sound.pitch_scale = randf_range(0.85, 1.15)
+				_step_sound.volume_db = -16.0 if b.sprinting else -20.0
 				_step_sound.play()
 		_bob_amount += ((1.0 if d > 0.2 * dt else 0.0) - _bob_amount) * minf(1.0, dt * 8.0)
 		var f := minf(1.0, dt * 10.0)

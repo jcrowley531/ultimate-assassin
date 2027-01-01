@@ -1,7 +1,7 @@
 {
- "build": 8,
+ "build": 9,
  "base": 1,
- "file": "8.pck",
- "sha256": "9a9a21441f12c782df427a9617a476137e4bb155b0022e8443102c7b7ba1da79",
- "note": "Better graphics: new furniture, bookshelves, crates, car and shed. Computer players now have Easy, Normal and Hard."
+ "file": "9.pck",
+ "sha256": "3604abd350b25c47793f51e044dee62a9c4783784c63993524ab15c85f08cf83",
+ "note": "Softer, quieter footsteps."
 }

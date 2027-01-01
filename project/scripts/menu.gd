@@ -7,7 +7,7 @@ signal leave_match_pressed
 signal team_picked
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Better graphics: new furniture, bookshelves, crates, car and shed. Computer players now have Easy, Normal and Hard."
+const NEWS := "Softer, quieter footsteps."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")

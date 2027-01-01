@@ -40,7 +40,8 @@ func _init(i: int, t: int) -> void:
 	tag.modulate = Art.TEAM_COLOR[team].lerp(Color.WHITE, 0.65)
 	tag.position.y = 2.12
 	add_child(tag)
-	steps.stream = load("res://assets/sounds/step.wav")
+	steps.stream = Art.footsteps()
+	steps.max_polyphony = 3
 	steps.max_distance = 16.0
 	steps.unit_size = 3.0
 	steps.volume_db = -4.0
@@ -75,8 +76,7 @@ func show_body(b: Sim.Body, dt: float) -> void:
 		var was := floori(stride / PI)
 		stride += far * 3.6 * back
 		if floori(stride / PI) != was and visible and b.lift == 0.0 and b.duck < 0.5: # crouching is silent
-			steps.volume_db = 1.0 if b.sprinting else -4.0
-			steps.pitch_scale = randf_range(0.85, 1.15)
+			steps.volume_db = -3.0 if b.sprinting else -8.0
 			steps.play()
 	var tuck := minf(1.0, b.lift / 0.3)
 	for k in 2:
