@@ -22,6 +22,7 @@ var slots := []                # peer id playing each body, 0 for a computer pla
 var names := []
 var running := false
 var map_choice := "house"      # what the host picked; see MapGen.CHOICES
+var level := 1                  # how good the computer players are; see Sim.LEVELS
 var map_style := "house"       # the map being played, and the number it is made from
 var map_number := 0
 var inputs := {}               # peer id -> latest input (host only)
@@ -115,6 +116,7 @@ func leave(reason := "") -> void:
 func _reset() -> void:
 	if me.side == CHOOSING or mode != "" and not is_host(): # back to my own usual team
 		me.side = clampi(Settings.data.side, -1, 1)
+	level = clampi(Settings.data.level, 0, 2) # not the last host's
 	_try += 1
 	mode = ""
 	running = false
@@ -133,6 +135,13 @@ func _reset() -> void:
 
 
 # ---- lobby ----
+
+## Host only: how good the computer players are in the next match.
+func choose_level(n: int) -> void:
+	level = n
+	if is_host():
+		_share_lobby()
+
 
 ## Host only: the next map to play.
 func choose_map(choice: String) -> void:
@@ -191,13 +200,14 @@ func _refused(reason: String) -> void:
 
 func _share_lobby() -> void:
 	if mode != "solo":
-		_lobby.rpc(players, map_choice)
+		_lobby.rpc(players, map_choice, level)
 	lobby_changed.emit()
 
 
 @rpc("authority", "call_remote", "reliable")
-func _lobby(list: Dictionary, choice: String) -> void:
+func _lobby(list: Dictionary, choice: String, skill: int) -> void:
 	players = list
+	level = clampi(skill, 0, 2)
 	map_choice = choice
 	if players.has(my_id()):
 		me.side = players[my_id()].side

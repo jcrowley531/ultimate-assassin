@@ -1,7 +1,7 @@
 {
- "build": 7,
+ "build": 8,
  "base": 1,
- "file": "7.pck",
- "sha256": "58f3099d902ddaadd0963d01ab69745f2758a166412fc0141e2e2784b6f0364d",
- "note": "Friends pick a team when they join. Sprint works as soon as the bar starts to fill."
+ "file": "8.pck",
+ "sha256": "9a9a21441f12c782df427a9617a476137e4bb155b0022e8443102c7b7ba1da79",
+ "note": "Better graphics: new furniture, bookshelves, crates, car and shed. Computer players now have Easy, Normal and Hard."
 }

@@ -11,10 +11,10 @@ const FZ := 32.0                 # half its length
 
 ## Things that fill rooms and yards: [width, depth, height, turn so its back faces +z, model]. No model = drawn below.
 const PROPS := {
-	sofa = [3.0, 1.2, 0.9, 0.0, "sofa"], trunk = [1.7, 1.2, 0.5, 0.0, "trunk"], tv = [3.0, 0.8, 1.1, 90.0, "tv"], books = [2.0, 0.7, 1.9, 90.0, "books"],
-	bed0 = [2.8, 3.0, 0.65, 180.0, "bed0"], bed1 = [2.8, 3.0, 0.65, 180.0, "bed1"], bed2 = [2.8, 3.0, 0.65, 180.0, "bed2"], wardrobe = [2.0, 1.14, 2.0, 90.0, "wardrobe"],
+	sofa = [3.0, 1.2, 0.9, 0.0, "sofa"], trunk = [1.7, 1.2, 0.5, 0.0, "trunk"], tv = [3.0, 0.8, 1.1, 0.0, "tv"], books = [2.0, 0.7, 1.9, 0.0, "books"],
+	bed0 = [2.8, 3.0, 0.65, 0.0, "bed0"], bed1 = [2.8, 3.0, 0.65, 0.0, "bed1"], bed2 = [2.8, 3.0, 0.65, 0.0, "bed2"], wardrobe = [2.0, 1.14, 2.0, 0.0, "wardrobe"],
 	console = [2.4, 1.2, 0.8, 0.0, "console"], dining = [4.0, 1.6, 0.85, 0.0, "dining"], counter = [4.0, 0.8, 1.0, 0.0, "counter"], pool = [3.2, 1.8, 0.85, 0.0, "pool"],
-	crate = [1.2, 1.2, 1.2, 0.0, "crate"], crate_big = [1.5, 1.5, 1.6, 0.0, "crate_big"], car = [4.0, 2.0, 1.3, 0.0, "car"], shed = [5.0, 3.0, 2.4, 180.0, "shed"],
+	crate = [1.2, 1.2, 1.2, 0.0, "crate"], crate_big = [1.5, 1.5, 1.6, 0.0, "crate_big"], car = [4.0, 2.0, 1.3, 0.0, "car"], shed = [5.0, 3.0, 2.4, 0.0, "shed"],
 	planter = [3.0, 2.0, 0.85, 0.0, "planter"], ac = [2.0, 1.2, 1.7, 90.0, "ac"], hedge = [3.0, 1.0, 1.4, 0.0, "hedge"],
 	tree0 = [0.6, 0.6, 2.4, 0.0, "tree0"], tree1 = [0.6, 0.6, 2.4, 0.0, "tree1"], tree2 = [0.6, 0.6, 2.4, 0.0, "tree2"],
 	rack = [3.8, 1.1, 2.6, 0.0, ""], barrels = [1.4, 1.4, 0.95, 0.0, ""], container = [5.4, 2.3, 2.5, 0.0, ""], pallet = [1.4, 1.2, 1.15, 0.0, ""],
@@ -786,7 +786,9 @@ func _draw_props(parent: Node3D) -> void:
 			_model(info[4], Vector3(p.x, 0, p.z), deg_to_rad(p.yaw + info[3]), 1.0, parent)
 			continue
 		b.place = Transform3D(Basis(Vector3.UP, deg_to_rad(p.yaw)), Vector3(p.x, 0, p.z))
+		b.bevel = 0.012
 		call("_draw_" + p.name)
+		b.bevel = 0.0
 		b.place = Transform3D.IDENTITY
 	b.finish(parent)
 	for k in 30: # trees all around
@@ -810,13 +812,34 @@ func _draw_rack() -> void:
 		for z in [-0.5, 0.5]:
 			b.cube("metal", x - 0.04, x + 0.04, z - 0.04, z + 0.04, 0.0, 2.6, Color("#2f6fb0"))
 	for y in [0.12, 0.95, 1.78]:
-		b.cube("metal", -1.88, 1.88, -0.54, 0.54, y, y + 0.07, Color("#e0762a"))
+		b.cube("timber", -1.84, 1.84, -0.48, 0.48, y + 0.02, y + 0.065, Color("#b98d5a"))
+		for z in [-0.52, 0.52]:
+			b.cube("metal", -1.88, 1.88, z - 0.025, z + 0.025, y - 0.04, y + 0.07, Color("#e0762a"))
 		var x := -1.72
 		while x < 1.5:
 			var w := rng.randf_range(0.5, 0.95)
 			var h := rng.randf_range(0.45, 0.72)
-			b.cube("wood" if rng.randf() < 0.3 else "matte", x, minf(x + w, 1.8), -0.47, 0.47, y + 0.07, y + 0.07 + h, Color(_pick(["#b98d5a", "#c69a66", "#a87b4b", "#d3ad7a", "#6f8796"])))
+			_box_or_crate(x, minf(x + w, 1.8), y + 0.07, h)
 			x += w + 0.05
+
+
+## Something on a warehouse shelf: a slatted crate or a taped-up cardboard box with a label.
+func _box_or_crate(x0: float, x1: float, y: float, h: float) -> void:
+	var c := Color(_pick(["#b98d5a", "#c69a66", "#a87b4b", "#d3ad7a"]))
+	var mid := (x0 + x1) / 2
+	if rng.randf() < 0.3:
+		b.cube("matte", x0 + 0.03, x1 - 0.03, -0.43, 0.43, y + 0.01, y + h - 0.02, c.darkened(0.7))
+		var n := maxi(3, roundi(h / 0.14))
+		for k in n:
+			b.cube("timber", x0 + 0.005, x1 - 0.005, -0.46, 0.46, y + k * h / n + 0.012, y + (k + 1) * h / n - 0.012, c.lightened(0.08 * (k % 2)))
+		for x in [x0 + 0.05, x1 - 0.05]:
+			b.cube("timber", x - 0.045, x + 0.045, -0.48, 0.48, y, y + h, c.darkened(0.22))
+		return
+	b.cube("matte", x0, x1, -0.46, 0.46, y, y + h, c)
+	b.cube("gloss", mid - 0.035, mid + 0.035, -0.4625, 0.4625, y + h * 0.68, y + h + 0.0025, c.lightened(0.35)) # tape
+	for s in [-1.0, 1.0]:
+		b.cube("matte", mid - s * 0.16 - 0.08, mid - s * 0.16 + 0.08, minf(s * 0.462, s * 0.455), maxf(s * 0.462, s * 0.455), y + h * 0.2, y + h * 0.2 + 0.11, Color("#f4f1e8"))
+		b.cube("matte", mid - s * 0.16 - 0.06, mid - s * 0.16 + 0.05, minf(s * 0.464, s * 0.455), maxf(s * 0.464, s * 0.455), y + h * 0.2 + 0.03, y + h * 0.2 + 0.06, Color("#2a2c30"))
 
 
 func _draw_barrels() -> void:
@@ -846,9 +869,9 @@ func _draw_container() -> void:
 
 func _draw_pallet() -> void:
 	for x in [-0.6, 0.0, 0.6]:
-		b.cube("wood", x - 0.06, x + 0.06, -0.58, 0.58, 0.0, 0.1, Color("#a87c4c"))
+		b.cube("timber", x - 0.06, x + 0.06, -0.58, 0.58, 0.0, 0.1, Color("#a87c4c"))
 	for k in 6:
-		b.cube("wood", -0.7, 0.7, -0.58 + k * 0.2, -0.44 + k * 0.2, 0.1, 0.13, Color("#c79a66"))
+		b.cube("timber", -0.7, 0.7, -0.58 + k * 0.2, -0.44 + k * 0.2, 0.1, 0.13, Color("#c79a66"))
 	for x in [-0.34, 0.34]:
 		for z in [-0.28, 0.28]:
 			for y in [0.13, 0.64]:
@@ -857,7 +880,7 @@ func _draw_pallet() -> void:
 
 
 func _draw_desk() -> void:
-	b.cube("wood", -0.62, 0.62, -0.5, 0.05, 0.7, 0.74, Color("#d3ad7a"))
+	b.cube("timber", -0.62, 0.62, -0.5, 0.05, 0.7, 0.74, Color("#d3ad7a"))
 	b.cube("metal", -0.55, 0.55, -0.42, -0.05, 0.55, 0.69, Color("#8a9098"))
 	for x in [-0.56, 0.56]:
 		for z in [-0.45, 0.0]:
@@ -873,10 +896,10 @@ func _draw_desk() -> void:
 
 
 func _draw_teacher() -> void:
-	b.cube("wood", -0.95, 0.95, -0.45, 0.45, 0.76, 0.82, Color("#8a6440"))
-	b.cube("wood", -0.9, 0.9, -0.4, -0.36, 0.1, 0.76, Color("#7a5231"))
+	b.cube("timber", -0.95, 0.95, -0.45, 0.45, 0.76, 0.82, Color("#8a6440"))
+	b.cube("timber", -0.9, 0.9, -0.4, -0.36, 0.1, 0.76, Color("#7a5231"))
 	for x in [-0.68, 0.68]:
-		b.cube("wood", x - 0.2, x + 0.2, -0.38, 0.4, 0.0, 0.76, Color("#7a5231"))
+		b.cube("timber", x - 0.2, x + 0.2, -0.38, 0.4, 0.0, 0.76, Color("#7a5231"))
 	b.ball("gloss", 0.05, Color("#d8432f"), Vector3(0.6, 0.87, 0.1))
 	b.cube("matte", -0.5, -0.1, -0.2, 0.1, 0.82, 0.9, Color("#e8e4d8"))
 
@@ -915,7 +938,7 @@ func _draw_vending() -> void:
 
 func _draw_bench() -> void:
 	for z in [-0.18, 0.0, 0.18]:
-		b.cube("wood", -0.95, 0.95, z - 0.075, z + 0.075, 0.48, 0.54, Color("#a27849"))
+		b.cube("timber", -0.95, 0.95, z - 0.075, z + 0.075, 0.48, 0.54, Color("#a27849"))
 	for x in [-0.7, 0.7]:
 		b.cube("metal", x - 0.04, x + 0.04, -0.24, 0.24, 0.0, 0.48, Color("#33363a"))
 

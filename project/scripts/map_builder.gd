@@ -2,11 +2,12 @@ class_name MapBuilder
 extends RefCounted
 ## Collects boxes and cylinders and turns them into one mesh per material. Textures are laid out in metres.
 
-const TILE := {grass = 5.0, siding = 1.0, plaster = 1.5, floor = 2.4, boards = 1.0, wood = 1.0, brick = 1.0, shingle = 1.2, concrete = 1.6, asphalt = 3.0, tile = 1.2, cloth = 0.35}
+const TILE := {grass = 5.0, siding = 1.0, plaster = 1.5, floor = 2.4, boards = 1.0, wood = 1.0, brick = 1.0, shingle = 1.2, concrete = 1.6, asphalt = 3.0, tile = 1.2, cloth = 0.35, timber = 1.3}
 const FACES := [[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.BACK, Vector3.UP], [Vector3.UP, Vector3.RIGHT, Vector3.BACK],
 	[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK], [Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP]]
 
 var place := Transform3D.IDENTITY   # moves everything drawn until it is changed
+var bevel := 0.0                     # when above 0, boxes get edges rounded by this much
 var _parts := {}
 
 
@@ -17,6 +18,9 @@ func _part(mat: String) -> Dictionary:
 
 
 func box(mat: String, size: Vector3, color: Color, at: Vector3, turn := Basis.IDENTITY) -> void:
+	if bevel > 0.0 and minf(size.x, minf(size.y, size.z)) > bevel * 1.5:
+		soft(mat, size, color, at, bevel, turn)
+		return
 	var p := _part(mat)
 	var c := color.srgb_to_linear()
 	var r: float = 1.0 / TILE.get(mat, 1.0)
@@ -37,6 +41,49 @@ func box(mat: String, size: Vector3, color: Color, at: Vector3, turn := Basis.ID
 		var order := [0, 1, 2, 0, 2, 3] if a.cross(b).dot(n) < 0.0 else [0, 2, 1, 0, 3, 2]
 		for o in order:
 			p.i.append(first + o)
+
+
+## A box with rounded edges. Wood grain runs along its longest side.
+func soft(mat: String, size: Vector3, color: Color, at: Vector3, round := 0.012, turn := Basis.IDENTITY, steps := 1) -> void:
+	var p := _part(mat)
+	var c := color.srgb_to_linear()
+	var r: float = 1.0 / TILE.get(mat, 1.0)
+	var t := place * Transform3D(turn, at)
+	var h := size / 2.0
+	round = minf(round, minf(h.x, minf(h.y, h.z)) * 0.96)
+	var inner := h - Vector3.ONE * round
+	var wooden := mat == "wood" or mat == "timber"
+	var shift := Vector2(fposmod(at.x * 3.7 + at.z * 1.9, 1.0), fposmod(at.y * 5.3 + at.x * 2.3 + at.z, 1.0)) if wooden else Vector2.ZERO
+	for f in FACES:
+		var n: Vector3 = f[0]
+		var a: Vector3 = f[1]
+		var b: Vector3 = f[2]
+		var cuts := [PackedFloat32Array(), PackedFloat32Array()]
+		for k in 2:
+			var e: float = ([a, b][k] * inner).length()
+			for i in range(steps, -1, -1):
+				cuts[k].append(-e - round * tan(PI / 4 * i / steps))
+			for i in steps + 1:
+				cuts[k].append(e + round * tan(PI / 4 * i / steps))
+		var wide: int = cuts[0].size()
+		var swap := wooden and (size * b).length() > (size * a).length()
+		var first: int = p.v.size()
+		for y: float in cuts[1]:
+			for x: float in cuts[0]:
+				var q := n * h + a * x + b * y
+				var core := q.clamp(-inner, inner)
+				var nn := (q - core).normalized()
+				var v := core + nn * round
+				p.v.append(t * v)
+				p.n.append((t.basis * nn).normalized())
+				var uv := Vector2((v + at).dot(a) * r, 1.0 - (v + at).dot(b) * r)
+				p.u.append((Vector2(uv.y, uv.x) if swap else uv) + shift)
+				p.c.append(c)
+		var order := [0, 1, wide + 1, 0, wide + 1, wide] if a.cross(b).dot(n) < 0.0 else [0, wide + 1, 1, 0, wide, wide + 1]
+		for j in cuts[1].size() - 1:
+			for i in wide - 1:
+				for o in order:
+					p.i.append(first + j * wide + i + o)
 
 
 func cube(mat: String, x0: float, x1: float, z0: float, z1: float, y0: float, y1: float, color: Color) -> void:

@@ -27,6 +27,7 @@ func _ready() -> void:
 	if MapGen.CHOICES.any(func(c): return c[0] == Settings.data.map):
 		Net.map_choice = Settings.data.map
 	Net.me.side = clampi(Settings.data.side, -1, 1)
+	Net.level = clampi(Settings.data.level, 0, 2)
 	if Settings.data.name != "":
 		Net.me.name = Net.clean_name(Settings.data.name)
 	Settings.changed.connect(_apply_settings)

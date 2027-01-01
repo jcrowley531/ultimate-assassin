@@ -7,7 +7,7 @@ signal leave_match_pressed
 signal team_picked
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Friends pick a team when they join. Sprint works as soon as the bar starts to fill."
+const NEWS := "Better graphics: new furniture, bookshelves, crates, car and shed. Computer players now have Easy, Normal and Hard."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")
@@ -229,6 +229,7 @@ func _main_screen() -> void:
 	_box.add_child(n)
 	_loadout()
 	_map_row()
+	_level_row()
 	_gap(6)
 	_button("Play against the computer", Net.play_solo, "Main")
 	_button("Host a game on Steam", func(): _try_host(Net.host_steam())).disabled = Net.steam == null
@@ -328,6 +329,27 @@ func _map_name() -> String:
 	return "Same map again"
 
 
+func _level_row() -> void:
+	var step := func(by: int) -> void:
+		var n := posmod(Net.level + by, Sim.LEVELS.size())
+		Settings.put("level", n)
+		Net.choose_level(n)
+		open(screen, _message)
+	_arrows("Computer players: " + Sim.LEVELS[Net.level].name, step)
+
+
+## A line of text with an arrow on each side to change it.
+func _arrows(text: String, step: Callable) -> void:
+	var r := _row()
+	_button("<", step.bind(-1), "", r).tooltip_text = "Previous"
+	var l := _label(text, "", r)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_vertical = SIZE_FILL
+	_button(">", step.bind(1), "", r).tooltip_text = "Next"
+
+
 func _map_row() -> void:
 	var list := MapGen.CHOICES.map(func(c): return c[0])
 	if Net.map_number > 0 and Net.map_style != "house":
@@ -338,16 +360,7 @@ func _map_row() -> void:
 			Settings.put("map", next)
 		Net.choose_map(next)
 		open(screen, _message)
-	var r := _row()
-	_button("<", step.bind(-1), "", r).tooltip_text = "Previous map"
-	var l := _label("Map: " + _map_name(), "", r)
-	l.size_flags_horizontal = SIZE_EXPAND_FILL
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.size_flags_vertical = SIZE_FILL
-	_button(">", step.bind(1), "", r).tooltip_text = "Next map"
-	if Net.map_choice != "house" and Net.map_choice != "again":
-		_label("A brand-new layout every match.", "Quiet")
+	_arrows("Map: " + _map_name(), step)
 
 
 func _try_host(problem: String) -> void:
@@ -428,11 +441,13 @@ func _lobby_screen() -> void:
 		_gap(4)
 		if Net.is_host():
 			_map_row()
+			_level_row()
 			_gap(4)
 			_button("Start the match", Net.start_match, "Main")
 			_label("Computer players fill the empty spots.", "Quiet")
 		else:
 			_label("Map: " + _map_name())
+			_label("Computer players: " + Sim.LEVELS[Net.level].name)
 			_label("Waiting for the host to start.")
 	if Net.mode == "steam" and Net.lobby_id and Net.steam:
 		_label("Invite friends")

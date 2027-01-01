@@ -6,6 +6,13 @@ const GUNS: Array[Dictionary] = [
 	{name = "Sniper", about = "Far and slow", speed = 75.0, range = 80.0, move = 2.4, length = 0.85, climb = 1.1},
 	{name = "Rifle", about = "Balanced", speed = 52.0, range = 30.0, move = 4.5, length = 0.6, climb = 0.8},
 	{name = "Pistol", about = "Short and fast", speed = 38.0, range = 15.0, move = 5.6, length = 0.3, climb = 0.6}]
+## How good the computer players are. wait: seconds to react, miss: how far off they aim, lead: how well they aim ahead
+## of someone running, view: how far to each side they notice you (radians), hear: metres at which they hear you unless
+## you crouch, tricks: how often they sidestep, crouch and stay away from guarded darts.
+const LEVELS: Array[Dictionary] = [
+	{name = "Easy", wait = [0.8, 1.6], miss = 0.06, lead = 0.1, view = 1.2, hear = 3.0, reach = 0.95, turn = 4.0, tricks = 0.0},
+	{name = "Normal", wait = [0.55, 1.15], miss = 0.045, lead = 0.35, view = 1.5, hear = 5.0, reach = 1.1, turn = 5.0, tricks = 0.4},
+	{name = "Hard", wait = [0.42, 0.85], miss = 0.033, lead = 0.6, view = 1.8, hear = 7.0, reach = 1.1, turn = 6.5, tricks = 0.75}]
 const TEAMS := ["Front yard", "Backyard"]
 const EYE := 1.6
 const WIN := 3           # rounds needed to win the match
@@ -49,6 +56,11 @@ class Body:
 	var seen_at := 0.0
 	var err := Vector2.ZERO
 	var think := 0.0
+	var vel := Vector2.ZERO    # how fast they are moving, for aiming ahead
+	var was := Vector2.ZERO
+	var side := 0.0            # computer players: sidestepping left or right, and for how much longer
+	var side_t := 0.0
+	var sneak := false         # computer players: crouching for this shot
 	var net_pos := Vector2.ZERO
 	var net_yaw := 0.0
 
@@ -60,6 +72,7 @@ class Dart:
 	var by := 0
 
 var map: GameMap
+var levels := [1, 1]             # how good each team's computer players are
 var bodies: Array[Body] = []
 var darts: Array[Dart] = []
 var drops: Array[Vector2] = []
@@ -92,6 +105,19 @@ func who(i: int) -> String:
 	return names[i] if names[i] != "" else "Computer %d" % (i + 1)
 
 
+## The chosen level is for the computer players you are up against. Ones on your own side stay Normal,
+## unless there are people on both teams: then everyone gets the same.
+func set_level(level: int, slots: Array) -> void:
+	levels = [level, level]
+	var people := [0, 0]
+	for i in slots.size():
+		if slots[i] != 0:
+			people[bodies[i].team] += 1
+	for t in 2:
+		if people[t] > 0 and people[1 - t] == 0:
+			levels[t] = 1
+
+
 func alive(team: int) -> int:
 	return bodies.reduce(func(n, b): return n + (1 if b.team == team and not b.out else 0), 0)
 
@@ -114,6 +140,10 @@ func spawn() -> void:
 		b.path = PackedVector2Array()
 		b.seen_at = 0.0
 		b.think = 0.0
+		b.vel = Vector2.ZERO
+		b.was = b.pos
+		b.side = 0.0
+		b.sneak = false
 		b.gun = b.pick
 		b.net_pos = b.pos
 		b.net_yaw = b.yaw
@@ -191,6 +221,8 @@ func step(dt: float, humans: Dictionary) -> void:
 			var held: bool = humans.has(b.i) and int(humans[b.i][HELD]) & 1 != 0
 			b.tired = b.tired and b.energy < 0.3 and (held or not humans.has(b.i))
 		b.duck = move_toward(b.duck, 1.0 if b.crouching else 0.0, dt / 0.16)
+		b.vel = b.vel.lerp(((b.pos - b.was) / maxf(dt, 0.001)).limit_length(9.0), minf(1.0, dt * 10.0))
+		b.was = b.pos
 	for i in 3:
 		_fly(dt / 3.0)
 	for b in bodies:
@@ -331,27 +363,51 @@ func _fly(dt: float) -> void:
 			darts.remove_at(k)
 
 
+## Whether a computer player has spotted someone who is in plain sight. Crouching lets you sneak up from behind.
+func _notices(b: Body, o: Body, skill: Dictionary) -> bool:
+	if b.seen_at != 0.0:
+		return true
+	var to := o.pos - b.pos
+	if to.length() < (1.2 if o.crouching else skill.hear):
+		return true
+	return absf(angle_difference(b.yaw, atan2(-to.x, -to.y))) < skill.view
+
+
+## Whether someone on the other team with a dart could hit a person standing here.
+func _guarded(p: Vector2, team: int) -> bool:
+	return bodies.any(func(o): return not o.out and o.team != team and o.ammo and o.pos.distance_to(p) < GUNS[o.gun].range and map.sees(o.pos, p, gates))
+
+
 func _bot(b: Body, dt: float) -> void:
 	var gun := GUNS[b.gun]
+	var skill := LEVELS[levels[b.team]]
 	b.think -= dt
 	var foe: Body = null
-	var d := minf(gun.range * 1.1, 40.0)
+	var d := minf(gun.range * skill.reach, 40.0)
 	for o in bodies:
 		if o.out or o.team == b.team:
 			continue
 		var q := o.pos.distance_to(b.pos)
-		if q < d and map.sees(b.pos, o.pos, gates, 1.3 - o.duck * CROUCH_DROP):
+		if q < d and _notices(b, o, skill) and map.sees(b.pos, o.pos, gates, 1.3 - o.duck * CROUCH_DROP):
 			d = q
 			foe = o
 	if foe and b.ammo:
 		if b.seen_at == 0.0:
-			b.seen_at = clock + randf_range(0.55, 1.15)
-			b.err = Vector2(randf_range(-0.045, 0.045), randf_range(-0.03, 0.03))
-		var to := foe.pos - b.pos
+			b.seen_at = clock + randf_range(skill.wait[0], skill.wait[1])
+			b.err = Vector2(randf_range(-1, 1), randf_range(-0.66, 0.66)) * skill.miss
+			b.sneak = randf() < skill.tricks * 0.5
+			b.side = [-1.0, 1.0].pick_random() if randf() < skill.tricks else 0.0
+			b.side_t = randf_range(0.3, 0.8)
+			b.path.clear() # sidestepping leaves the old route
+		if b.sneak: # only where the dart still clears what is in front
+			b.crouching = map.ray(Vector3(b.pos.x, EYE - 0.1 - CROUCH_DROP, b.pos.y), Vector3(foe.pos.x, 1.2 - foe.duck * CROUCH_DROP, foe.pos.y), gates) > 1.0
+		if b.side != 0.0:
+			_sidestep(b, foe.pos, gun.move * 0.75 * pace(false, b.crouching) * dt, dt)
+		var to: Vector2 = foe.pos + foe.vel * (d / gun.speed) * skill.lead - b.pos
 		var yaw := atan2(-to.x, -to.y)
 		var turn := angle_difference(b.yaw, yaw)
-		b.yaw += clampf(turn, -5.0 * dt, 5.0 * dt)
-		b.pitch = atan2(1.2 - foe.duck * CROUCH_DROP - EYE, d) + b.err.y
+		b.yaw += clampf(turn, -skill.turn * dt, skill.turn * dt)
+		b.pitch = atan2(1.2 - foe.duck * CROUCH_DROP - (EYE - b.duck * CROUCH_DROP), d) + b.err.y
 		if clock > b.seen_at and absf(turn) < 0.08:
 			b.yaw = yaw + b.err.x
 			_shoot(b)
@@ -367,6 +423,8 @@ func _bot(b: Body, dt: float) -> void:
 			list = bodies.filter(func(o): return not o.out and o.team != b.team).map(func(o): return o.pos)
 		for p: Vector2 in list:
 			var q := p.distance_to(b.pos) * randf_range(0.8, 1.3)
+			if not b.ammo and q < best and skill.tricks > 0.0 and _guarded(p, b.team):
+				q *= 1.0 + 2.0 * skill.tricks
 			if q < best:
 				best = q
 				goal = p
@@ -401,6 +459,15 @@ func _bot(b: Body, dt: float) -> void:
 		else:
 			b.think = 0.0
 			b.pos = map.walk(b.pos, Vector2(randf_range(-s, s), randf_range(-s, s)) * 2.0, gates)
+
+
+func _sidestep(b: Body, foe: Vector2, far: float, dt: float) -> void:
+	b.side_t -= dt
+	var was := b.pos
+	b.pos = map.walk(b.pos, (foe - b.pos).normalized().orthogonal() * b.side * far, gates)
+	if b.side_t <= 0.0 or b.pos.distance_to(was) < far * 0.3: # time to change direction, or something is in the way
+		b.side = -b.side
+		b.side_t = randf_range(0.3, 0.8)
 
 
 # ---- sending the match to friends ----

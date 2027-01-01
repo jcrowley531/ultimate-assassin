@@ -11,6 +11,8 @@ import sys,re,json
 p="scripts/menu.gd";s=open(p).read()
 open(p,"w").write(re.sub(r"(?m)^const NEWS := .*$",lambda m:"const NEWS := "+json.dumps(sys.argv[1],ensure_ascii=False),s))
 P
+"$GODOT" --headless --import >/dev/null 2>&1 || true
+python3 tools/same_imports.py
 LOG=$("$GODOT" --headless --import 2>&1 || true)
 if grep -E 'SCRIPT ERROR|Parse Error' <<<"$LOG"; then echo "The game has errors. Nothing was published."; exit 1; fi
 "$GODOT" --headless --export-patch Windows "$(realpath $OUT)/$N.pck" --patches "$(realpath $OUT)/base/$BASE.pck" >/dev/null 2>&1 || true

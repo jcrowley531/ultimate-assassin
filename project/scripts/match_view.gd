@@ -123,6 +123,7 @@ func me() -> Sim.Body:
 
 func _roster() -> void:
 	sim.names = Net.names.duplicate()
+	sim.set_level(Net.level, Net.slots)
 	var mine := me()
 	for p in people:
 		var i := people.find(p)
