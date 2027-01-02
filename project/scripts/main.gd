@@ -43,7 +43,7 @@ func _ready() -> void:
 	map = GameMap.new(world)
 	Updater.progress.connect(func(text: String): menu.open("wait", text))
 	menu.open("wait", "")
-	await Updater.check()
+	await preload("res://scripts/signed_updates.gd").check(Updater)
 	menu.open("lobby" if Net.mode != "" else "main")
 
 

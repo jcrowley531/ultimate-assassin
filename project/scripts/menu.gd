@@ -7,7 +7,7 @@ signal leave_match_pressed
 signal team_picked
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Softer, quieter footsteps."
+const NEWS := "Updates are now signed, so your game only installs real ones."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")

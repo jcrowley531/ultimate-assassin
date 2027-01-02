@@ -1,7 +1,8 @@
 {
- "build": 9,
+ "build": 10,
  "base": 1,
- "file": "9.pck",
- "sha256": "3604abd350b25c47793f51e044dee62a9c4783784c63993524ab15c85f08cf83",
- "note": "Softer, quieter footsteps."
+ "file": "10.pck",
+ "sha256": "e76df967d46c22f0bfab7c619d7e60e5dc261cb92760425772d5e7966fccd529",
+ "note": "Updates are now signed, so your game only installs real ones.",
+ "sig": "S7lIq0g/fmh4gsR0C5wmop12agQDIpdhgGvryLbl20NlkvwF9UQwDyFbuwAhZwDeYe9VjQKQdKI9FxehofPXqNZUAAS6gc2VkjEI/lKwuO0Ef4kmwb3Tyz4LAas6H3FwkhI7tNvSQCntbZXP05mzGMohGUzGr/SzkX5gKdKDCyUOuw7EogQj7aQD0kwGDAocW0VOqvAOkHjZFQlbJBTvGlRl4qdlcRnszDfRyCaBNWwS4UMqQMQrYkskUrRKHjQtJPJOcwyx7wrDXmmICGc1F9ZXVrmCBV0FctaULlFqW2zcBzGkq9N5MKfrBh+hS8EbmE6g8NvqJ50wlDlE0CpMR3KmlruAp5Oz0G1xtMIPln07zf4c/yDRZJluzN928rulPqBKXsxpnlTbaTXRjOcXjmCtL6ZU3n4wvOaGlpGDyLu/T9DZFm4KMMNUuNN40n1f7Ai453Q4x4qZ3jWURLkOG8Yn5sSkhjfLmC3TWL8pFVbtx6f+vBjnRMUx0d+NMf/H"
 }

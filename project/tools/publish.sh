@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publishes an update that every copy of the game picks up the next time it opens.
-# Usage, from the project folder:  GODOT=/path/to/godot tools/publish.sh "What changed"
+# Usage, from the project folder:  GODOT=/path/to/godot KEY="/path/to/private-key.pem" tools/publish.sh "What changed"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT=${GODOT:-godot}; OUT=../updates; BASE=1
@@ -22,4 +22,5 @@ import sys,json,hashlib
 n,b,note,o=sys.argv[1:]
 json.dump({"build":int(n),"base":int(b),"file":f"{n}.pck","sha256":hashlib.sha256(open(f"{o}/{n}.pck","rb").read()).hexdigest(),"note":note},open(f"{o}/latest.json","w"),indent=1)
 P
+if [ -n "${KEY:-}" ]; then python3 tools/sign.py --key "$KEY"; else echo "NOT SIGNED YET. Games will ignore this update until you sign it: see tools/sign.py"; fi
 echo "Version $N is ready in updates/. Test it, then commit and push to main to send it out."
