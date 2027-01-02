@@ -1,8 +1,8 @@
 {
- "build": 11,
+ "build": 12,
  "base": 1,
- "file": "11.pck",
- "sha256": "5265034d79812cd40610729acc1177fbbd78dd1b294e03586a0c7996d53dce13",
- "note": "Rifle slowed down a little and sniper sped up. Once you're out, click to switch between teammates. Tag all five in a round and you're a HERO.",
- "sig": "KVr6qK1q57lCC2Ndhd4Jm5Y8ih9c3xJ+7rQLc11axVpNfq0gBROizjlE5pchgyuLiqgRwIcHkRK/Bct1yH6NywzwECOtaON8/DmzYcoDpyjJ63JAgWvUE+3VObANWRlRo+hshcULr6Ax2sJ4bbTZlErmiNxTDMkZAzi3YnyJ68YjTXemNBpW2owMXSrV+VpZCSuu0TlFHvv0HHsGNJRiPKTzwVFNA6LR9kzhD2ll+rKn23D2RPRIvJHPLh48Um2F3s6U2V5C45Ko1qiWp2RBAfKiNd2ESKoMTnK27JpOEfpg6oQ7U6ncba2IJRt+QirWEKUuofSQMRxRsshGBlj/4ef9zDz6gMyERnE9nu9P43ATVraX2v9L00lqrdI1c7iEB/0Em+HiQPhyZF9FKucdd8x2WZ92F+u93uk9jurKjLDjyLzsBURW6kzGy2K89SFoO7XN64A8gbde1Qh5h3MsmHYyCTQPPFUB3PkdJpW7OId6PhtRJSi25zSvqhtIClyQ"
+ "file": "12.pck",
+ "sha256": "209c20b752face273838dc350f7a70eeef4ff4a60d03772fc4fbf629c368cdf8",
+ "note": "The rifle turns a little slower.",
+ "sig": "IzE/fuHaHSbGgS5I3mTkvTbOtcSDy4mDoN+No5NLfNtoc8WLoOw4GuvA1AZAg4CFcfGuYTlFZgUILDKz/ikRZMo9g+r1nAnXoyT/zrhnL8S/vEzGi7MABHM97RFf3SlrkZhgleZEsyj16VCqNWcVSwUe9T8foeoaJZrm8yZ8HhMN+Up5SJhYsEDg1OIyX/T2S2ZfyCK+JzhmlABdxeLDZnDLe3sTvKqAdVay/EiSt/Htmv9SE9CGxmsBvb5yB+H/pHPi3TsTcIN3UrNqlRp0G/izWM4LsRqSiSTW+efTv5SnwOg5QsNl6RonMpeixUIEaZqezfw7JhXuEenQJPInf8UcjUbk851mCl+CLztHh1K+BTGRYCifrKOJ7Grgl2R7lJKzUYdMFEe+Rhi+dDWI/nQLPSwhxHKsqLHfnLBgl9H9YK3W1Vol0hpwgdt1AkX9cHQoAgkNp/OhTEkjSxA9u9UO2kKVWjYgPHh2Y6nkTHLfwLEPbHv4iWfkHs+aWRHO"
 }

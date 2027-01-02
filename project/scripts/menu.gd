@@ -7,7 +7,7 @@ signal leave_match_pressed
 signal team_picked
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Rifle slowed down a little and sniper sped up. Once you're out, click to switch between teammates. Tag all five in a round and you're a HERO."
+const NEWS := "The rifle turns a little slower."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")

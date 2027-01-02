@@ -5,7 +5,7 @@ extends RefCounted
 ## move: metres a second. turn: how fast the mouse turns you, compared with the pistol.
 const GUNS: Array[Dictionary] = [
 	{name = "Sniper", about = "Far and slow", speed = 75.0, range = 80.0, move = 3.0, turn = 0.65, length = 0.85, climb = 1.1},
-	{name = "Rifle", about = "Balanced", speed = 52.0, range = 30.0, move = 4.0, turn = 0.8, length = 0.6, climb = 0.8},
+	{name = "Rifle", about = "Balanced", speed = 52.0, range = 30.0, move = 4.0, turn = 0.7, length = 0.6, climb = 0.8},
 	{name = "Pistol", about = "Short and fast", speed = 38.0, range = 15.0, move = 5.6, turn = 1.0, length = 0.3, climb = 0.6}]
 ## How good the computer players are. wait: seconds to react, miss: how far off they aim, lead: how well they aim ahead
 ## of someone running, view: how far to each side they notice you (radians), hear: metres at which they hear you unless
