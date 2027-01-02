@@ -34,3 +34,18 @@ save('beep',notes([660],0.01,.16,18),.4);save('go',notes([990,1320],.07,.4,8),.5
 q=t(.16);c=lambda a:(rng.normal(size=len(q))*np.exp(-np.maximum(0,q-a)*240)*(q>a));save('load',lp(c(.0)+1.3*c(.075),.5),.5)
 q=t(.5);sq=np.sin(2*np.pi*np.cumsum(330+90*np.sin(q*17))/R)*(.5+.5*np.sin(2*np.pi*31*q))*np.exp(-((q-.2)/.13)**2);th=lp(rng.normal(size=len(q)),.12)*np.exp(-np.maximum(0,q-.36)*30)*(q>.36);save('gate',.35*sq+2.2*th,.6)
 q=t(.05);save('click',lp(rng.normal(size=len(q)),.5)*np.exp(-q*140),.3)
+
+# the fanfare for tagging all five
+import numpy as _n, wave as _w, os as _o
+def _hero(R=44100):
+    def brass(f, d):
+        q = _n.arange(int(R * d)) / R; ph = 2 * _n.pi * f * q + .12 * _n.sin(2 * _n.pi * 5.5 * q)
+        return sum(_n.sin(k * ph) / k ** 1.4 for k in range(1, 9)) * _n.minimum(1, q * 40) * _n.minimum(1, (d - q) * 10)
+    x = _n.zeros(int(R * 2.3))
+    for at, d, chord in [(0, .14, (392, 523)), (.16, .14, (392, 523)), (.32, .14, (392, 523)), (.48, .34, (523, 659, 784)), (.86, .2, (466, 587, 698)), (1.08, 1.15, (523, 659, 784, 1047))]:
+        for f in chord:
+            y = brass(f, d); x[int(at * R):int(at * R) + len(y)] += y
+    x = _n.tanh(x / _n.max(_n.abs(x)) * 1.4) * .55
+    with _w.open(_o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'assets', 'sounds', 'hero.wav'), 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x * 32767).astype('<i2').tobytes())
+_hero()

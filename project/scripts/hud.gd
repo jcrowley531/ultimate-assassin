@@ -20,6 +20,9 @@ var subline := ""
 var tip := ""
 var board := []                # both teams' scoreboard lines while Tab is held
 var notes := []                # [text, time it appeared]
+var hero := ""                 # who just tagged the whole other team
+var _hero_color := Color.WHITE
+var _hero_from := 0
 
 
 func _init() -> void:
@@ -31,6 +34,39 @@ func add_note(text: String) -> void:
 	notes.append([text, Time.get_ticks_msec()])
 	if notes.size() > 5:
 		notes.pop_front()
+
+
+func show_hero(who: String, color: Color) -> void:
+	hero = who
+	_hero_color = color
+	_hero_from = Time.get_ticks_msec()
+
+
+## The celebration for tagging all five: spinning rays, falling confetti and a big HERO.
+func _draw_hero() -> void:
+	var t := (Time.get_ticks_msec() - _hero_from) / 1000.0
+	var fade := clampf(t * 5.0, 0.0, 1.0)
+	var mid := Vector2(size.x / 2, size.y * 0.5)
+	for i in 14:
+		var a := TAU * i / 14.0 + t * 0.35
+		var far := size.length() * 0.6 * smoothstep(0.0, 0.4, t)
+		var p := PackedVector2Array([mid, mid + Vector2.from_angle(a) * far, mid + Vector2.from_angle(a + TAU / 28.0) * far])
+		if far > 1.0:
+			draw_polygon(p, PackedColorArray([Color("#ffd21f", 0.5 * fade), Color("#ffd21f", 0.0), Color("#ffd21f", 0.0)]))
+	for i in 90: # each piece has its own fixed path, worked out from its number
+		var r := [fposmod(i * 0.618, 1.0), fposmod(i * 0.377 + 0.2, 1.0), fposmod(i * 0.733 + 0.5, 1.0)]
+		var y: float = -40.0 - r[1] * size.y * 0.7 + t * (size.y * (0.35 + 0.25 * r[2]))
+		if y < size.y + 20:
+			draw_set_transform(Vector2(r[0] * size.x + sin(t * 2.5 + i) * 24.0, y), t * (2.0 + 4.0 * r[2]) + i, Vector2(1.0, cos(t * 6.0 + i)))
+			draw_rect(Rect2(-8, -5, 16, 10), [_hero_color, Color("#ffd21f"), Color.WHITE, Color("#ff6a12")][i % 4])
+	var pop := 1.0 + 1.6 * pow(1.0 - clampf(t / 0.3, 0.0, 1.0), 2.0) + 0.03 * sin(t * 6.0)
+	draw_set_transform(mid, -0.05, Vector2.ONE * pop)
+	var w := title_font.get_string_size("HERO", HORIZONTAL_ALIGNMENT_LEFT, -1, 170).x
+	for pass_ in [[34, Color(0.04, 0.06, 0.1, fade)], [14, Color(_hero_color, fade)]]:
+		draw_string_outline(title_font, Vector2(-w / 2, 60), "HERO", HORIZONTAL_ALIGNMENT_LEFT, -1, 170, pass_[0], pass_[1])
+	draw_string(title_font, Vector2(-w / 2, 60), "HERO", HORIZONTAL_ALIGNMENT_LEFT, -1, 170, Color("#ffd21f", fade))
+	draw_set_transform(Vector2.ZERO)
+	_text(font, mid + Vector2(0, 130), "%s tagged all five!" % hero, 38, Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _text(f: Font, at: Vector2, s: String, px: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> float:
@@ -96,6 +132,8 @@ func _draw() -> void:
 		_panel(Rect2(dart + Vector2(38, -8), Vector2(18, 16)), Color("#ff6a12"), 8)
 	else:
 		_text(font, dart + Vector2(0, 8), "No dart", 22, Color("#ffd21f"))
+	if hero != "" and board.is_empty():
+		_draw_hero()
 	if not board.is_empty():
 		_draw_board()
 		return

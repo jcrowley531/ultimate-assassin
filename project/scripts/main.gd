@@ -101,6 +101,7 @@ func _clear_match() -> void:
 	hud.visible = false
 	picker.visible = false
 	hud.notes.clear()
+	hud.hero = ""
 	backdrop.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

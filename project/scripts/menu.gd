@@ -7,7 +7,7 @@ signal leave_match_pressed
 signal team_picked
 
 ## Shown on the main menu. tools/publish.sh fills this in.
-const NEWS := "Updates are now signed, so your game only installs real ones."
+const NEWS := "Rifle slowed down a little and sniper sped up. Once you're out, click to switch between teammates. Tag all five in a round and you're a HERO."
 const INK := Color("#0d1a30")
 const PAPER := Color("#f5f7fb")
 const BLUE := Color("#2f7de1")
@@ -496,7 +496,7 @@ func _controls() -> void:
 	g.add_theme_constant_override("h_separation", 24)
 	g.add_theme_constant_override("v_separation", 2)
 	_box.add_child(g)
-	for c in [["Move", "W A S D"], ["Sprint, as long as the bar lasts", "Hold Shift"], ["Crouch", "Hold Ctrl"], ["Aim and fire", "Mouse and left click, or F"], ["Climb through a window", "Space"], ["Open or close a gate", "E"], ["Sniper scope", "Right click or Q"], ["Choose a blaster", "1, 2, 3 or click, before each round"], ["Scoreboard", "Hold Tab"], ["Menu", "Esc"]]:
+	for c in [["Move", "W A S D"], ["Sprint, as long as the bar lasts", "Hold Shift"], ["Crouch", "Hold Ctrl"], ["Aim and fire", "Mouse and left click, or F"], ["Climb through a window", "Space"], ["Open or close a gate", "E"], ["Sniper scope", "Right click or Q"], ["Watch another teammate, once you're out", "Left or right click"], ["Choose a blaster", "1, 2, 3 or click, before each round"], ["Scoreboard", "Hold Tab"], ["Menu", "Esc"]]:
 		for i in 2:
 			var l := _label(c[i], "Quiet" if i == 0 else "", g)
 			l.autowrap_mode = TextServer.AUTOWRAP_OFF

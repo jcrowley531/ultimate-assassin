@@ -2,10 +2,11 @@ class_name Sim
 extends RefCounted
 ## The rules of a match. The host runs step(); friends receive pack() and run follow().
 
+## move: metres a second. turn: how fast the mouse turns you, compared with the pistol.
 const GUNS: Array[Dictionary] = [
-	{name = "Sniper", about = "Far and slow", speed = 75.0, range = 80.0, move = 2.4, length = 0.85, climb = 1.1},
-	{name = "Rifle", about = "Balanced", speed = 52.0, range = 30.0, move = 4.5, length = 0.6, climb = 0.8},
-	{name = "Pistol", about = "Short and fast", speed = 38.0, range = 15.0, move = 5.6, length = 0.3, climb = 0.6}]
+	{name = "Sniper", about = "Far and slow", speed = 75.0, range = 80.0, move = 3.0, turn = 0.65, length = 0.85, climb = 1.1},
+	{name = "Rifle", about = "Balanced", speed = 52.0, range = 30.0, move = 4.0, turn = 0.8, length = 0.6, climb = 0.8},
+	{name = "Pistol", about = "Short and fast", speed = 38.0, range = 15.0, move = 5.6, turn = 1.0, length = 0.3, climb = 0.6}]
 ## How good the computer players are. wait: seconds to react, miss: how far off they aim, lead: how well they aim ahead
 ## of someone running, view: how far to each side they notice you (radians), hear: metres at which they hear you unless
 ## you crouch, tricks: how often they sidestep, crouch and stay away from guarded darts.
@@ -39,6 +40,7 @@ class Body:
 	var pitch := 0.0
 	var out := false
 	var kills := 0             # for the whole match
+	var tags := 0              # this round
 	var deaths := 0
 	var ammo := 1
 	var lift := 0.0
@@ -84,6 +86,7 @@ var clock := 0.0
 var pause := 0.0
 var winner := -1
 var note := ""
+var hero := -1                     # who tagged the whole other team this round, or -1
 var spawn_t := 0.0
 var new_round := false             # set when a fresh round has just begun
 
@@ -129,6 +132,7 @@ func spawn() -> void:
 		b.yaw = PI if b.team else 0.0
 		b.pitch = 0.0
 		b.out = false
+		b.tags = 0
 		b.climbing = false
 		b.lift = 0.0
 		b.ammo = 1
@@ -147,6 +151,7 @@ func spawn() -> void:
 		b.gun = b.pick
 		b.net_pos = b.pos
 		b.net_yaw = b.yaw
+	hero = -1
 	darts.clear()
 	drops = map.spots.duplicate()
 	gates = 0
@@ -353,6 +358,9 @@ func _fly(dt: float) -> void:
 			hit.out = true
 			hit.deaths += 1
 			bodies[d.by].kills += 1
+			bodies[d.by].tags += 1
+			if bodies[d.by].tags == COUNT / 2:
+				hero = d.by
 			if hit.ammo:
 				_drop(hit.pos)
 			bodies[d.by].ammo = 1 # a tag gives you your dart back
@@ -479,6 +487,7 @@ func pack() -> PackedByteArray:
 	s.put_u8(score[1])
 	s.put_float(clock)
 	s.put_u8(1 if pause > 0.0 else 0)
+	s.put_u8(hero + 1)
 	s.put_u8(gates)
 	for b in bodies:
 		s.put_u8((1 if b.out else 0) | (2 if b.ammo else 0) | (4 if b.climbing else 0) | (b.gun << 3) | (32 if b.sprinting else 0) | (64 if b.crouching else 0) | (128 if b.tired else 0))
@@ -504,12 +513,13 @@ func pack() -> PackedByteArray:
 func unpack(bytes: PackedByteArray) -> void:
 	var s := StreamPeerBuffer.new()
 	s.data_array = bytes
-	if bytes.size() < 10 + COUNT * 14:
+	if bytes.size() < 11 + COUNT * 14:
 		return
 	var r := s.get_u8()
 	score = [s.get_u8(), s.get_u8()]
 	clock = s.get_float()
 	pause = float(s.get_u8())
+	hero = clampi(s.get_u8(), 0, COUNT) - 1
 	gates = s.get_u8()
 	for b in bodies:
 		var f := s.get_u8()

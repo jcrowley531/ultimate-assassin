@@ -34,6 +34,8 @@ var _send_t := 0.0
 var _last_state := PackedByteArray()
 var _was_gates := 0
 var _was_note := ""
+var _was_hero := -1
+var watching := -1             # the player I chose to watch once I am out
 var _beep := 4
 var _shot_sound := AudioStreamPlayer.new()
 var _ui_sound := AudioStreamPlayer.new()
@@ -141,9 +143,9 @@ func _face_forward() -> void:
 
 # ---- input ----
 
-func _turn_speed() -> float: # the sniper is heavy: it turns at half the speed of the others
+func _turn_speed() -> float: # bigger blasters turn slower
 	var b := me()
-	return 0.5 if b and not b.out and b.gun == 0 else 1.0
+	return Sim.GUNS[b.gun].turn if b and not b.out else 1.0
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -153,6 +155,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		var s: float = (0.0009 if zoom else 0.0024) * _turn_speed() * Settings.data.mouse
 		aim.x = wrapf(aim.x - e.relative.x * s, -PI, PI)
 		aim.y = clampf(aim.y - e.relative.y * s, -Sim.MAX_PITCH, Sim.MAX_PITCH)
+	elif _spectating() and (e.is_action_pressed("fire") or e.is_action_pressed("scope")):
+		_watch_next(1 if e.is_action_pressed("fire") else -1)
 	elif e.is_action_pressed("fire"):
 		shots += 1
 	elif e.is_action_pressed("use"):
@@ -211,6 +215,7 @@ func _process(delta: float) -> void:
 	if sim.new_round:
 		sim.new_round = false
 		_beep = 4
+		watching = -1
 		_face_forward()
 		for p in people:
 			p.last_out = false
@@ -281,13 +286,34 @@ func viewed() -> Sim.Body:
 	var mine := me()
 	if mine and not mine.out:
 		return mine
-	for b in sim.bodies:
-		if not b.out and (not mine or b.team == mine.team):
-			return b
-	for b in sim.bodies:
-		if not b.out:
-			return b
-	return sim.bodies[0]
+	var list := _watchable()
+	if list.is_empty():
+		return sim.bodies[0]
+	if not watching in list: # the one I was watching is out, so move on to the next
+		var after := list.filter(func(i): return i > watching)
+		watching = list[0] if after.is_empty() else after[0]
+	return sim.bodies[watching]
+
+
+func _spectating() -> bool:
+	var mine := me()
+	return mine == null or mine.out
+
+
+## Who I can watch: teammates still in, or everyone still in if I am not on a team or my whole team is out.
+func _watchable() -> Array:
+	var mine := me()
+	var all := range(Sim.COUNT).filter(func(i): return not sim.bodies[i].out)
+	var team := all.filter(func(i): return not mine or sim.bodies[i].team == mine.team)
+	return all if team.is_empty() else team
+
+
+func _watch_next(step: int) -> void:
+	var list := _watchable()
+	if list.size() > 1:
+		var k := list.find(viewed().i)
+		watching = list[posmod(k + step, list.size())]
+		_ui("click")
 
 
 func _draw_world(dt: float) -> void:
@@ -414,6 +440,12 @@ func _update_hud() -> void:
 		_was_note = sim.note
 		if sim.note.contains(" tagged "):
 			hud.add_note(sim.note)
+	if sim.hero != _was_hero:
+		_was_hero = sim.hero
+		hud.hero = ""
+		if sim.hero >= 0:
+			hud.show_hero(sim.who(sim.hero) if sim.hero != Net.my_slot() else "You", Art.TEAM_COLOR[sim.bodies[sim.hero].team])
+			_ui("hero")
 	hud.tip = ""
 	if not mine:
 		hud.tip = ("" if Net.me.side == Net.CHOOSING else "Watching. You join in when the next round starts.") if Net.players.size() <= Sim.COUNT else "Watching"
@@ -426,6 +458,8 @@ func _update_hud() -> void:
 			hud.tip = "Space  Climb over the hedge" if Net.map_style == "garden" else "Space  Climb through the window"
 		elif not mine.ammo:
 			hud.tip = "Find a dart. They sit in yellow rings."
+	if _spectating() and hud.tip != "" and _watchable().size() > 1:
+		hud.tip = hud.tip.trim_suffix(".") + ".  Click to switch player"
 	var board_up := not paused and Input.is_physical_key_pressed(KEY_TAB)
 	picker.visible = choosing and not board_up
 	hud.board = [0, 1].map(_team_rows) if board_up else []

@@ -1,8 +1,8 @@
 {
- "build": 10,
+ "build": 11,
  "base": 1,
- "file": "10.pck",
- "sha256": "e76df967d46c22f0bfab7c619d7e60e5dc261cb92760425772d5e7966fccd529",
- "note": "Updates are now signed, so your game only installs real ones.",
- "sig": "S7lIq0g/fmh4gsR0C5wmop12agQDIpdhgGvryLbl20NlkvwF9UQwDyFbuwAhZwDeYe9VjQKQdKI9FxehofPXqNZUAAS6gc2VkjEI/lKwuO0Ef4kmwb3Tyz4LAas6H3FwkhI7tNvSQCntbZXP05mzGMohGUzGr/SzkX5gKdKDCyUOuw7EogQj7aQD0kwGDAocW0VOqvAOkHjZFQlbJBTvGlRl4qdlcRnszDfRyCaBNWwS4UMqQMQrYkskUrRKHjQtJPJOcwyx7wrDXmmICGc1F9ZXVrmCBV0FctaULlFqW2zcBzGkq9N5MKfrBh+hS8EbmE6g8NvqJ50wlDlE0CpMR3KmlruAp5Oz0G1xtMIPln07zf4c/yDRZJluzN928rulPqBKXsxpnlTbaTXRjOcXjmCtL6ZU3n4wvOaGlpGDyLu/T9DZFm4KMMNUuNN40n1f7Ai453Q4x4qZ3jWURLkOG8Yn5sSkhjfLmC3TWL8pFVbtx6f+vBjnRMUx0d+NMf/H"
+ "file": "11.pck",
+ "sha256": "5265034d79812cd40610729acc1177fbbd78dd1b294e03586a0c7996d53dce13",
+ "note": "Rifle slowed down a little and sniper sped up. Once you're out, click to switch between teammates. Tag all five in a round and you're a HERO.",
+ "sig": "KVr6qK1q57lCC2Ndhd4Jm5Y8ih9c3xJ+7rQLc11axVpNfq0gBROizjlE5pchgyuLiqgRwIcHkRK/Bct1yH6NywzwECOtaON8/DmzYcoDpyjJ63JAgWvUE+3VObANWRlRo+hshcULr6Ax2sJ4bbTZlErmiNxTDMkZAzi3YnyJ68YjTXemNBpW2owMXSrV+VpZCSuu0TlFHvv0HHsGNJRiPKTzwVFNA6LR9kzhD2ll+rKn23D2RPRIvJHPLh48Um2F3s6U2V5C45Ko1qiWp2RBAfKiNd2ESKoMTnK27JpOEfpg6oQ7U6ncba2IJRt+QirWEKUuofSQMRxRsshGBlj/4ef9zDz6gMyERnE9nu9P43ATVraX2v9L00lqrdI1c7iEB/0Em+HiQPhyZF9FKucdd8x2WZ92F+u93uk9jurKjLDjyLzsBURW6kzGy2K89SFoO7XN64A8gbde1Qh5h3MsmHYyCTQPPFUB3PkdJpW7OId6PhtRJSi25zSvqhtIClyQ"
 }
